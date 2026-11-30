@@ -1,6 +1,13 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  fetchStaffProfile,
+  fetchStaffActivities,
+  recordStaffActivity,
+  lookupStaffExit,
+  completeStaffExit,
+} from "../api.js";
 
 const STAFF_STORAGE_KEY = "parkmate_owner_staff";
 const ACTIVITY_STORAGE_KEY = "parkmate_staff_activity";
@@ -11,6 +18,9 @@ export default function StaffDashboard() {
   const [staff, setStaff] = useState(null);
   const [activities, setActivities] = useState([]);
   const [vehicleNumber, setVehicleNumber] = useState("");
+  const [exitCode, setExitCode] = useState("");
+  const [exitBooking, setExitBooking] = useState(null);
+  const [exitTime, setExitTime] = useState("");
   const [message, setMessage] = useState("");
 
   // Find the correct login session
@@ -41,66 +51,92 @@ export default function StaffDashboard() {
       return;
     }
 
-    const identifier = store.getItem("pm_user");
+    // Try fetching live profile from backend
+    fetchStaffProfile()
+      .then((data) => {
+        if (data && data.id) {
+          setStaff(data);
+          return fetchStaffActivities();
+        }
+      })
+      .then((acts) => {
+        if (Array.isArray(acts)) {
+          setActivities(acts);
+        }
+      })
+      .catch(() => {
+        // Fallback to localStorage if offline
+        const identifier = store.getItem("pm_user");
+        let savedStaff = [];
+        try {
+          savedStaff = JSON.parse(
+            localStorage.getItem(STAFF_STORAGE_KEY) || "[]"
+          );
+        } catch {
+          savedStaff = [];
+        }
 
-    let savedStaff = [];
+        const currentStaff = savedStaff.find(
+          (person) =>
+            person.id?.toLowerCase() === identifier?.toLowerCase() &&
+            person.status === "Active"
+        );
 
-    try {
-      savedStaff = JSON.parse(
-        localStorage.getItem(STAFF_STORAGE_KEY) || "[]"
-      );
-    } catch {
-      savedStaff = [];
-    }
+        if (!currentStaff) {
+          ["pm_token", "pm_role", "pm_user"].forEach((key) => {
+            localStorage.removeItem(key);
+            sessionStorage.removeItem(key);
+          });
+          navigate("/login/staff", { replace: true });
+          return;
+        }
 
-    const currentStaff = savedStaff.find(
-      (person) =>
-        person.id?.toLowerCase() === identifier?.toLowerCase() &&
-        person.status === "Active"
-    );
+        setStaff(currentStaff);
 
-    if (!currentStaff) {
-      ["pm_token", "pm_role", "pm_user"].forEach((key) => {
-        localStorage.removeItem(key);
-        sessionStorage.removeItem(key);
+        try {
+          const savedActivities = JSON.parse(
+            localStorage.getItem(ACTIVITY_STORAGE_KEY) || "[]"
+          );
+          setActivities(
+            savedActivities.filter(
+              (item) => item.staffId === currentStaff.id
+            )
+          );
+        } catch {
+          setActivities([]);
+        }
       });
-
-      navigate("/login/staff", { replace: true });
-      return;
-    }
-
-    setStaff(currentStaff);
-
-    try {
-      const savedActivities = JSON.parse(
-        localStorage.getItem(ACTIVITY_STORAGE_KEY) || "[]"
-      );
-
-      setActivities(
-        savedActivities.filter(
-          (item) => item.staffId === currentStaff.id
-        )
-      );
-    } catch {
-      setActivities([]);
-    }
   }, [navigate]);
 
   // Record vehicle entry or exit
-  function handleVehicleAction(action) {
+  async function handleVehicleAction(action) {
     if (!vehicleNumber.trim()) {
       setMessage("Please enter vehicle number.");
       return;
     }
 
+    const vNum = vehicleNumber.trim().toUpperCase();
+
+    try {
+      const act = await recordStaffActivity({ vehicleNumber: vNum, action });
+      if (act) {
+        setActivities((prev) => [act, ...prev]);
+        setVehicleNumber("");
+        setMessage(`Vehicle ${action.toLowerCase()} recorded successfully.`);
+        return;
+      }
+    } catch (err) {
+      console.warn("Backend record notice:", err.message);
+    }
+
     const activity = {
       id: Date.now(),
       staffId: staff.id,
-      vehicleNumber: vehicleNumber.trim().toUpperCase(),
+      vehicleNumber: vNum,
       action,
       location: staff.location,
       gate: staff.gate,
-      time: new Date().toLocaleString(),
+      time: new Date().toLocaleTimeString(),
     };
 
     let allActivities = [];
@@ -126,6 +162,96 @@ export default function StaffDashboard() {
     setMessage(
       `Vehicle ${action.toLowerCase()} recorded successfully.`
     );
+  }
+
+  async function lookupExit() {
+    if (!exitCode.trim()) {
+      setMessage("Please enter an exit code or booking ID.");
+      setExitBooking(null);
+      return;
+    }
+
+    try {
+      const booking = await lookupStaffExit(exitCode.trim());
+      setExitBooking(booking);
+      setExitTime("");
+      setMessage("Booking details found.");
+    } catch (error) {
+      setExitBooking(null);
+      setExitTime("");
+      setMessage(error.message || "Exit code not found.");
+    }
+  }
+
+  async function completeExit() {
+    if (!exitBooking) return;
+
+    try {
+      const result = await completeStaffExit(exitCode.trim());
+      setExitBooking(result.booking);
+      setExitTime(result.exitTime);
+      setMessage(result.message);
+      await fetchStaffActivities()
+        .then((acts) => setActivities(Array.isArray(acts) ? acts : []))
+        .catch(() => {});
+    } catch (error) {
+      setMessage(error.message || "Could not complete vehicle exit.");
+    }
+  }
+
+  function printPaymentSlip() {
+    if (!exitBooking) return;
+
+    const slip = window.open("", "_blank");
+    if (!slip) {
+      setMessage("Please allow pop-ups to print the payment slip.");
+      return;
+    }
+
+    const safe = (value) =>
+      String(value ?? "-").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char]);
+
+    slip.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>ParkMate Payment Slip</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 24px; color: #172033; }
+            .slip { max-width: 520px; margin: auto; border: 1px solid #dbe2ea; padding: 28px; }
+            h1 { color: #16834a; margin-top: 0; }
+            .row { display:flex; justify-content:space-between; gap:20px; border-bottom:1px solid #edf0f4; padding:10px 0; }
+            .row strong { text-align:right; }
+            .paid { background:#eaf8ef; color:#16834a; padding:8px 12px; border-radius:20px; font-weight:bold; }
+            @media print { body { padding:0 } .slip { border:0 } }
+          </style>
+        </head>
+        <body>
+          <div class="slip">
+            <h1>ParkMate</h1>
+            <p>Vehicle Exit Payment Slip</p>
+            <div class="row"><span>Booking ID</span><strong>${safe(exitBooking.id)}</strong></div>
+            <div class="row"><span>Exit Code</span><strong>${safe(exitBooking.code)}</strong></div>
+            <div class="row"><span>Vehicle Number</span><strong>${safe(exitBooking.vehicleNumber)}</strong></div>
+            <div class="row"><span>Parking Location</span><strong>${safe(exitBooking.location)}</strong></div>
+            <div class="row"><span>Entry Time</span><strong>${safe(exitBooking.entryTime)}</strong></div>
+            <div class="row"><span>Exit Time</span><strong>${safe(exitTime)}</strong></div>
+            <div class="row"><span>Payment Method</span><strong>${safe(exitBooking.paymentMethod === "pay_at_parking" ? "Pay at Parking" : "Online Payment")}</strong></div>
+            <div class="row"><span>Payment Status</span><strong class="paid">${safe(exitBooking.paymentStatus)}</strong></div>
+            <div class="row"><span>Amount</span><strong>₹${safe(exitBooking.amount)}</strong></div>
+            <p>Payment collected and exit completed by ${safe(staff.name)}.</p>
+          </div>
+          <script>window.onload=()=>window.print()</script>
+        </body>
+      </html>
+    `);
+    slip.document.close();
   }
 
   // Logout
@@ -361,6 +487,91 @@ export default function StaffDashboard() {
             <h3>{staff.gate || "Not assigned"}</h3>
           </div>
         </section>
+
+        {isExitDuty && (
+          <section className="staff-panel">
+            <h2>Vehicle Exit and Payment</h2>
+            <input
+              className="staff-input"
+              type="text"
+              placeholder="Enter exit code or booking ID"
+              value={exitCode}
+              onChange={(event) => {
+                setExitCode(event.target.value.toUpperCase());
+                setExitBooking(null);
+                setExitTime("");
+                setMessage("");
+              }}
+            />
+            <div className="staff-actions">
+              <button className="exit-button" onClick={lookupExit}>
+                Check Booking
+              </button>
+            </div>
+
+            {exitBooking && (
+              <div
+                style={{
+                  marginTop: "20px",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                <div className="staff-card">
+                  <span>Vehicle Number</span>
+                  <h3>{exitBooking.vehicleNumber}</h3>
+                </div>
+                <div className="staff-card">
+                  <span>Parking Amount</span>
+                  <h3>₹{exitBooking.amount}</h3>
+                </div>
+                <div className="staff-card">
+                  <span>Entry Time</span>
+                  <h3>{exitBooking.entryTime}</h3>
+                </div>
+                <div className="staff-card">
+                  <span>Scheduled Exit</span>
+                  <h3>{exitBooking.scheduledExitTime}</h3>
+                </div>
+                <div className="staff-card">
+                  <span>Payment Method</span>
+                  <h3>
+                    {exitBooking.paymentMethod === "pay_at_parking"
+                      ? "Pay at Parking"
+                      : "Online Payment"}
+                  </h3>
+                </div>
+                <div className="staff-card">
+                  <span>Payment Status</span>
+                  <h3>{exitBooking.paymentStatus}</h3>
+                </div>
+              </div>
+            )}
+
+            {exitBooking && exitBooking.status !== "completed" && (
+              <div className="staff-actions" style={{ marginTop: "18px" }}>
+                {exitBooking.paymentMethod === "pay_at_parking" &&
+                  exitBooking.paymentStatus !== "Payment Successful" && (
+                    <p style={{ width: "100%", color: "#9a6700", margin: 0 }}>
+                      Collect ₹{exitBooking.amount} from the customer before completing exit.
+                    </p>
+                  )}
+                <button className="entry-button" onClick={completeExit}>
+                  Confirm Payment and Allow Exit
+                </button>
+              </div>
+            )}
+
+            {exitBooking?.status === "completed" && (
+              <div className="staff-actions" style={{ marginTop: "18px" }}>
+                <button className="exit-button" onClick={printPaymentSlip}>
+                  Print Payment Slip
+                </button>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="staff-panel">
           <h2>Vehicle Operations</h2>

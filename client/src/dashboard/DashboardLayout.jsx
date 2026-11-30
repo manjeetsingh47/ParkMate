@@ -3,6 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -16,7 +17,7 @@ import {
 
 import Icon from "./Icon.jsx";
 import { ParkLogo, SideArt } from "./Brand.jsx";
-import { USER } from "./data.js";
+import { fetchUserProfile } from "../api.js";
 import "./dashboard.css";
 
 const DashboardLocationContext = createContext(null);
@@ -41,10 +42,13 @@ const NAV = [
 
 function isLoggedIn() {
   try {
-    return !!(
+    const token =
       localStorage.getItem("pm_token") ||
-      sessionStorage.getItem("pm_token")
-    );
+      sessionStorage.getItem("pm_token");
+    const role =
+      localStorage.getItem("pm_role") ||
+      sessionStorage.getItem("pm_role");
+    return !!token && role === "customer";
   } catch {
     return false;
   }
@@ -56,6 +60,30 @@ export default function DashboardLayout() {
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const [displayName, setDisplayName] = useState(() => {
+    try {
+      return (
+        localStorage.getItem("pm_name") ||
+        sessionStorage.getItem("pm_name") ||
+        "Customer"
+      );
+    } catch {
+      return "Customer";
+    }
+  });
+
+  useEffect(() => {
+    fetchUserProfile()
+      .then((user) => {
+        if (user?.name) {
+          setDisplayName(user.name);
+          localStorage.setItem("pm_name", user.name);
+        }
+      })
+      .catch((error) => {
+        console.warn("Could not load customer profile:", error.message);
+      });
+  }, []);
 
   const selectLocation = useCallback((place) => {
     if (
@@ -166,7 +194,7 @@ export default function DashboardLayout() {
 
   function logout() {
     try {
-      ["pm_token", "pm_role"].forEach((key) => {
+      ["pm_token", "pm_role", "pm_user", "pm_name"].forEach((key) => {
         localStorage.removeItem(key);
         sessionStorage.removeItem(key);
       });
@@ -177,7 +205,7 @@ export default function DashboardLayout() {
     navigate("/login/customer");
   }
 
-  const first = USER.name.trim()[0] || "?";
+  const first = displayName.trim()[0] || "?";
 
   return (
     <DashboardLocationContext.Provider value={locationContextValue}>
@@ -244,7 +272,7 @@ export default function DashboardLayout() {
                 aria-label="Open settings"
               >
                 <span className="avatar">{first}</span>
-                <span className="dtop-name">{USER.name}</span>
+                <span className="dtop-name">{displayName}</span>
                 <Icon name="caret" size={15} stroke={2.6} />
               </button>
             </div>

@@ -1,9 +1,10 @@
 
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import Icon from "../Icon.jsx";
-import { USER, makeSlots, inr } from "../data.js";
+import { inr } from "../data.js";
 import { SpotArt } from "../Art.jsx";
 import { Car, Barcode, GIcon, fmtDateTime } from "./BookParts.jsx";
+import { fetchSpotSlots, fetchUserProfile } from "../../api.js";
 
 const HOURS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
 
@@ -21,6 +22,7 @@ const mapsUrl = (spot) =>
 
 /* ---------- PAGE 1: spot details ---------- */
 export function DetailsView({ spot, st, onBack, onReserve }) {
+  const ownerPhone = spot.owner?.phone || spot.ownerPhone;
   const facilities = [
     { icon: "clock", label: "24/7 Access", on: spot.open24 },
     { icon: "roof", label: "Covered Parking", on: spot.covered },
@@ -31,7 +33,7 @@ export function DetailsView({ spot, st, onBack, onReserve }) {
   return (
     <div className="bk bk-d">
       <div className="bk-hero">
-        <SpotArt kind={spot.art} img={spot.img} alt={spot.name} />
+        <SpotArt kind={spot.art} img={spot.photoUrl || spot.img} alt={spot.name} />
 
         <button className="bk-mapback" onClick={onBack} aria-label="Back to results">
           <GIcon name="back" />
@@ -62,9 +64,11 @@ export function DetailsView({ spot, st, onBack, onReserve }) {
         </div>
 
         <div className="bk-actions">
-          <a className="bk-chipbtn" href={"tel:" + USER.phone.replace(/\s/g, "")}>
-            <GIcon name="chat" size={15} /> Contact owner
-          </a>
+          {ownerPhone && (
+            <a className="bk-chipbtn" href={"tel:" + ownerPhone.replace(/\s/g, "")}>
+              <GIcon name="chat" size={15} /> Contact owner
+            </a>
+          )}
 
           <a className="bk-chipbtn" href={mapsUrl(spot)} target="_blank" rel="noreferrer">
             <GIcon name="nav" size={15} /> Show directions
@@ -108,7 +112,61 @@ export function SlotView({
   processing = false,
   paymentError = "",
 }) {
-  const slots = useMemo(() => makeSlots(spot), [spot]);
+  const [liveSlots, setLiveSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(true);
+  const [slotsError, setSlotsError] = useState("");
+  const [savedVehicles, setSavedVehicles] = useState([]);
+
+  useEffect(() => {
+    if (!spot._id) {
+      setLiveSlots([]);
+      setSlotsError("Live slot data is not available for this location.");
+      setSlotsLoading(false);
+      return;
+    }
+
+    let active = true;
+    setSlotsLoading(true);
+    setSlotsError("");
+
+    fetchSpotSlots(spot._id)
+      .then((data) => {
+        if (!active) return;
+        setLiveSlots(Array.isArray(data) ? data : []);
+        set({ slots: [], plates: {} });
+      })
+      .catch((error) => {
+        if (!active) return;
+        setLiveSlots([]);
+        setSlotsError(error.message || "Could not load parking slots.");
+      })
+      .finally(() => {
+        if (active) setSlotsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [spot._id]);
+
+  useEffect(() => {
+    let active = true;
+    fetchUserProfile()
+      .then((user) => {
+        if (active) {
+          setSavedVehicles(Array.isArray(user?.vehicles) ? user.vehicles : []);
+        }
+      })
+      .catch((error) => {
+        console.warn("Could not load saved vehicles:", error.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const slots = liveSlots;
 
   const freeNow = slots.filter((s) => !s.booked).length;
   const count = st.slots.length;
@@ -218,13 +276,25 @@ export function SlotView({
             )}
           </div>
 
-          <div className="bk-legend">
-            <span><i className="free" /> Free ({freeNow})</span>
-            <span><i className="sel" /> Selected</span>
-            <span><i className="car" /> Booked ({slots.length - freeNow})</span>
-          </div>
+          {slots.length > 0 && (
+            <div className="bk-legend">
+              <span><i className="free" /> Free ({freeNow})</span>
+              <span><i className="sel" /> Selected</span>
+              <span><i className="car" /> Booked ({slots.length - freeNow})</span>
+            </div>
+          )}
+          {slotsLoading && (
+            <p className="bk-note">Loading live slot availability...</p>
+          )}
+          {slotsError && (
+            <p className="bk-note" role="alert">{slotsError}</p>
+          )}
 
-          {spot.total > slots.length && (
+          {!slotsLoading && !slotsError && slots.length === 0 && (
+            <p className="bk-note">No parking slots have been configured for this location.</p>
+          )}
+
+          {slots.length > 0 && spot.total > slots.length && (
             <p className="bk-note">
               Showing {slots.length} of {spot.total} slots.
             </p>
@@ -289,14 +359,14 @@ export function SlotView({
                   </label>
                 ))}
 
-                {USER.vehicles.length > 0 && (
+                {savedVehicles.length > 0 && (
                   <div className="bk-saved">
                     <span>Saved:</span>
 
-                    {USER.vehicles.map((v) => (
+                    {savedVehicles.map((v) => (
                       <button
                         type="button"
-                        key={v.id}
+                        key={v._id || v.id}
                         disabled={processing}
                         onClick={() => fillSaved(v.number)}
                       >
@@ -353,7 +423,9 @@ export function SlotView({
                 aria-pressed={paymentMethod === "pay_at_parking"}
                 style={paymentCardStyle(paymentMethod === "pay_at_parking")}
               >
-                <span style={{ fontSize: "25px" }}>💵</span>
+                <span style={{ color: "#64748b", display: "grid" }}>
+                  <Icon name="cash" size={23} />
+                </span>
 
                 <span style={{ flex: 1 }}>
                   <strong style={{ display: "block", fontSize: "14px" }}>
@@ -383,7 +455,9 @@ export function SlotView({
                 aria-pressed={paymentMethod === "online"}
                 style={paymentCardStyle(paymentMethod === "online")}
               >
-                <span style={{ fontSize: "25px" }}>💳</span>
+                <span style={{ color: "#64748b", display: "grid" }}>
+                  <Icon name="credit-card" size={23} />
+                </span>
 
                 <span style={{ flex: 1 }}>
                   <strong style={{ display: "block", fontSize: "14px" }}>

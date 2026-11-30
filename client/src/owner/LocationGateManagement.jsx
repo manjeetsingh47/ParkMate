@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import AppIcon from "../dashboard/Icon.jsx";
 
 export default function LocationGateManagement({ locations = [] }) {
   const [gateStatuses, setGateStatuses] = useState({});
@@ -33,7 +34,7 @@ export default function LocationGateManagement({ locations = [] }) {
         <div className="owner-stat-card">
           <div className="owner-stat-top">
             <span>Total Locations</span>
-            <div>⌖</div>
+            <div><AppIcon name="pin" size={20} /></div>
           </div>
           <strong>{locations.length}</strong>
           <small>Registered parking locations</small>
@@ -42,7 +43,7 @@ export default function LocationGateManagement({ locations = [] }) {
         <div className="owner-stat-card">
           <div className="owner-stat-top">
             <span>Total Gates</span>
-            <div>⇄</div>
+            <div><AppIcon name="route" size={20} /></div>
           </div>
           <strong>{locations.length * 2}</strong>
           <small>Entry and Exit gates</small>
@@ -51,7 +52,7 @@ export default function LocationGateManagement({ locations = [] }) {
         <div className="owner-stat-card">
           <div className="owner-stat-top">
             <span>Closed Gates</span>
-            <div>⊘</div>
+            <div><AppIcon name="ban" size={20} /></div>
           </div>
           <strong>
             {Object.values(gateStatuses).filter(
@@ -75,7 +76,7 @@ export default function LocationGateManagement({ locations = [] }) {
               <div className="owner-panel-heading">
                 <div>
                   <h3>{location.name}</h3>
-                  <p>⌖ {location.address}</p>
+                  <p><AppIcon name="pin" size={14} /> {location.address}</p>
                 </div>
 
                 <span className="owner-status active">

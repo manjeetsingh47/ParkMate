@@ -27,14 +27,14 @@ export default function Footer() {
             <h4>Company</h4>
             <Link to="/">Home</Link>
             <Link to="/#about">About Us</Link>
-            <Link to="/help">Contact Us</Link>
+            <Link to="/#faq">Contact Us</Link>
           </div>
 
           <div>
             <h4>Services</h4>
-            <Link to="/find-parking">Find Parking</Link>
-            <Link to="/list-your-space">List Your Space</Link>
-            <Link to="/pricing">Pricing</Link>
+            <Link to="/login/customer">Find Parking</Link>
+            <Link to="/#owners">List Your Space</Link>
+            <Link to="/#pricing">Pricing</Link>
           </div>
 
           <div>

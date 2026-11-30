@@ -32,6 +32,32 @@ import AdminDashboard from "./admin/AdminDashboard.jsx";
 // Staff Dashboard
 import StaffDashboard from "./staff/StaffDashboard.jsx";
 
+function ProtectedDashboard({ role, children }) {
+  let token = "";
+  let storedRole = "";
+
+  try {
+    token =
+      localStorage.getItem("pm_token") ||
+      sessionStorage.getItem("pm_token") ||
+      "";
+    storedRole =
+      localStorage.getItem("pm_role") ||
+      sessionStorage.getItem("pm_role") ||
+      "";
+  } catch {
+    token = "";
+  }
+
+  if (!token) {
+    return <Navigate to={`/login/${role}`} replace />;
+  }
+  if (storedRole !== role) {
+    return <Navigate to={`/login/${role}`} replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -112,13 +138,13 @@ export default function App() {
       {/* Owner Dashboard */}
       <Route
         path="/host/dashboard"
-        element={<OwnerDashboard />}
+        element={<ProtectedDashboard role="host"><OwnerDashboard /></ProtectedDashboard>}
       />
 
       {/* Admin Dashboard */}
       <Route
         path="/admin/dashboard"
-        element={<AdminDashboard />}
+        element={<ProtectedDashboard role="admin"><AdminDashboard /></ProtectedDashboard>}
       />
 
       {/* Staff Dashboard */}

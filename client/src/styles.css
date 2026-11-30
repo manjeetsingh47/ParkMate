@@ -100,6 +100,40 @@ img {
   outline-offset: 2px;
 }
 
+::selection {
+  color: #fff;
+  background: var(--green);
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+input,
+select,
+textarea {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* =====================================================
    SHARED LOGO
 ===================================================== */
@@ -512,6 +546,10 @@ input:focus {
 }
 
 .secure {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
   text-align: center;
   color: #8793AD;
   font-size: 12.5px;
@@ -560,5 +598,89 @@ input:focus {
 
   .topbar {
     padding: 14px 18px;
+  }
+}
+
+/* Shared surface polish across customer, owner, admin, and staff screens */
+.dash .panel,
+.dash .stat,
+.dash .bcard,
+.owner-layout .owner-stat-card,
+.owner-layout .owner-panel,
+.admin-layout .admin-stat-card,
+.admin-layout .admin-panel,
+.staff-dashboard .staff-card,
+.staff-dashboard .staff-panel {
+  border: 1px solid #e3eaf3;
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgba(10, 23, 54, 0.06);
+}
+
+.dash .stat,
+.dash .bcard,
+.owner-layout .owner-stat-card,
+.owner-layout .owner-panel,
+.admin-layout .admin-stat-card,
+.admin-layout .admin-panel,
+.staff-dashboard .staff-card,
+.staff-dashboard .staff-panel {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.dash .stat:hover,
+.dash .bcard:hover,
+.owner-layout .owner-stat-card:hover,
+.admin-layout .admin-stat-card:hover {
+  transform: translateY(-2px);
+  border-color: #c8dfd3;
+  box-shadow: 0 14px 32px rgba(10, 23, 54, 0.09);
+}
+
+.owner-layout .owner-primary,
+.owner-layout .owner-outline-btn,
+.admin-layout button,
+.staff-dashboard button,
+.dash .btn {
+  border-radius: 12px;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.owner-layout button:focus-visible,
+.admin-layout button:focus-visible,
+.staff-dashboard button:focus-visible,
+.dash button:focus-visible,
+.dash a:focus-visible {
+  outline: 3px solid rgba(11, 138, 74, 0.32);
+  outline-offset: 3px;
+}
+
+.admin-layout .admin-table-wrap th {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.admin-layout .admin-table-wrap td {
+  font-size: 13px;
+}
+
+.staff-dashboard .staff-panel h2 {
+  color: #0a1736;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 600px) {
+  .dash .panel,
+  .dash .bcard-main,
+  .owner-layout .owner-panel,
+  .admin-layout .admin-panel,
+  .staff-dashboard .staff-panel {
+    border-radius: 15px;
   }
 }

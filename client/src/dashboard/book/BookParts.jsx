@@ -1,5 +1,6 @@
 
 import { useMemo } from "react";
+import Icon from "../Icon.jsx";
 
 function pad(n) {
   return String(n).padStart(2, "0");
@@ -109,7 +110,7 @@ export function Steps({ current }) {
     <ol className="bk-steps" aria-label="Booking steps">
       {STEP_NAMES.map((n, i) => (
         <li key={n} className={i < current ? "done" : i === current ? "now" : ""} aria-current={i === current ? "step" : undefined}>
-          <b>{i < current ? "✓" : i + 1}</b>
+          <b>{i < current ? <Icon name="check-circle" size={14} /> : i + 1}</b>
           <span>{n}</span>
         </li>
       ))}

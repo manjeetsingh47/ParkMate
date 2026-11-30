@@ -1,41 +1,85 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "./admin.css";
-
-const initialOwners = [
-  { id: 1, name: "Rahul Sharma", email: "rahul@gmail.com", location: "Mathura", date: "06 Nov 2026", status: "Pending" },
-  { id: 2, name: "Amit Verma", email: "amit@gmail.com", location: "Agra", date: "05 Nov 2026", status: "Pending" },
-  { id: 3, name: "Priya Singh", email: "priya@gmail.com", location: "Delhi", date: "04 Nov 2026", status: "Approved" },
-];
-
-const users = [
-  { id: 1, name: "Rohan Kumar", email: "rohan@gmail.com", joined: "02 Nov 2026", status: "Active" },
-  { id: 2, name: "Simran Kaur", email: "simran@gmail.com", joined: "03 Nov 2026", status: "Active" },
-  { id: 3, name: "Arjun Singh", email: "arjun@gmail.com", joined: "04 Nov 2026", status: "Active" },
-];
-
-const bookings = [
-  { id: "PM1001", customer: "Rohan Kumar", location: "City Mall Parking", date: "06 Nov 2026", amount: "₹120", status: "Confirmed" },
-  { id: "PM1002", customer: "Simran Kaur", location: "Central Parking", date: "06 Nov 2026", amount: "₹80", status: "Completed" },
-  { id: "PM1003", customer: "Arjun Singh", location: "Metro Parking", date: "05 Nov 2026", amount: "₹150", status: "Pending" },
-  { id: "PM1004", customer: "Neha Gupta", location: "City Mall Parking", date: "05 Nov 2026", amount: "₹100", status: "Cancelled" },
-];
+import AppIcon from "../dashboard/Icon.jsx";
+import {
+  fetchAdminOverview,
+  fetchAdminOwners,
+  approveOwnerAccount,
+  rejectOwnerAccount,
+  fetchAdminUsers,
+  fetchAdminBookings,
+} from "../api.js";
 
 const navigation = [
-  { id: "Overview", icon: "▦", label: "Overview" },
-  { id: "Owners", icon: "♙", label: "Owner Management" },
-  { id: "Users", icon: "♧", label: "User Management" },
-  { id: "Parking", icon: "▤", label: "Parking Management" },
-  { id: "Bookings", icon: "▣", label: "Bookings" },
-  { id: "Payments", icon: "₹", label: "Payments" },
-  { id: "Reports", icon: "▥", label: "Reports & Analytics" },
-  { id: "Support", icon: "◉", label: "Complaints" },
-  { id: "Settings", icon: "⚙", label: "Settings" },
+  { id: "Overview", icon: "grid", label: "Overview" },
+  { id: "Owners", icon: "building", label: "Owner Management" },
+  { id: "Users", icon: "users", label: "User Management" },
+  { id: "Parking", icon: "parking", label: "Parking Management" },
+  { id: "Bookings", icon: "calendar", label: "Bookings" },
+  { id: "Payments", icon: "wallet", label: "Payments" },
+  { id: "Reports", icon: "chart", label: "Reports & Analytics" },
+  { id: "Support", icon: "help", label: "Complaints" },
+  { id: "Settings", icon: "settings", label: "Settings" },
 ];
+
+const STAT_ICONS = {
+  "Total Users": "users",
+  "Parking Owners": "building",
+  "Total Bookings": "calendar",
+  "Total Revenue": "wallet",
+};
 
 function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("Overview");
-  const [owners, setOwners] = useState(initialOwners);
+  const [owners, setOwners] = useState([]);
+  const [ownersLoading, setOwnersLoading] = useState(true);
+  const [ownersError, setOwnersError] = useState("");
+  const [userList, setUserList] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [usersError, setUsersError] = useState("");
+  const [bookingList, setBookingList] = useState([]);
+  const [bookingLoading, setBookingLoading] = useState(true);
+  const [bookingError, setBookingError] = useState("");
+  const [adminStats, setAdminStats] = useState([]);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    fetchAdminOverview()
+      .then((data) => {
+        setAdminStats(Array.isArray(data.stats) ? data.stats : []);
+      })
+      .catch((error) => setStatsError(error.message || "Could not load admin overview."))
+      .finally(() => setStatsLoading(false));
+
+    fetchAdminOwners()
+      .then((data) => {
+        setOwners(Array.isArray(data) ? data : []);
+        setOwnersError("");
+      })
+      .catch((error) => setOwnersError(error.message || "Could not load owners."))
+      .finally(() => setOwnersLoading(false));
+
+    fetchAdminUsers()
+      .then((data) => {
+        setUserList(Array.isArray(data) ? data : []);
+        setUsersError("");
+      })
+      .catch((error) => setUsersError(error.message || "Could not load users."))
+      .finally(() => setUsersLoading(false));
+
+    fetchAdminBookings()
+      .then((data) => {
+        setBookingList(Array.isArray(data) ? data : []);
+        setBookingError("");
+      })
+      .catch((error) => {
+        setBookingList([]);
+        setBookingError(error.message || "Failed to load bookings.");
+      })
+      .finally(() => setBookingLoading(false));
+  }, []);
 
   const pendingOwners = owners.filter(
     (owner) => owner.status === "Pending"
@@ -51,19 +95,25 @@ function AdminDashboard() {
     [owners, search]
   );
 
-  const filteredUsers = users.filter((user) =>
+  const filteredUsers = userList.filter((user) =>
     `${user.name} ${user.email}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
 
-  const filteredBookings = bookings.filter((booking) =>
+  const filteredBookings = bookingList.filter((booking) =>
     `${booking.id} ${booking.customer} ${booking.location}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
 
   const updateOwner = (id, status) => {
+    if (status === "Approved") {
+      approveOwnerAccount(id).catch(() => {});
+    } else if (status === "Rejected") {
+      rejectOwnerAccount(id).catch(() => {});
+    }
+
     setOwners((previous) =>
       previous.map((owner) =>
         owner.id === id ? { ...owner, status } : owner
@@ -71,12 +121,7 @@ function AdminDashboard() {
     );
   };
 
-  const stats = [
-    { title: "Total Users", value: "1,284", icon: "♧", change: "+12.5%", color: "blue" },
-    { title: "Parking Owners", value: "86", icon: "♙", change: "+8.2%", color: "green" },
-    { title: "Total Bookings", value: "3,642", icon: "▣", change: "+18.4%", color: "purple" },
-    { title: "Total Revenue", value: "₹2,84,500", icon: "₹", change: "+15.3%", color: "orange" },
-  ];
+  const stats = adminStats;
 
   const renderOverview = () => (
     <>
@@ -85,20 +130,34 @@ function AdminDashboard() {
           <h2>Dashboard Overview</h2>
           <p>Here's what's happening with your ParkMate platform today.</p>
         </div>
-        <span className="admin-date">6 November 2026</span>
+        <span className="admin-date">
+          {new Date().toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+        </span>
       </div>
 
       <div className="admin-stats">
-        {stats.map((stat) => (
+        {statsLoading ? (
+          <p className="admin-empty">Loading platform statistics...</p>
+        ) : statsError ? (
+          <p className="admin-empty" role="alert">{statsError}</p>
+        ) : stats.length === 0 ? (
+          <p className="admin-empty">No platform statistics available.</p>
+        ) : stats.map((stat) => (
           <div className="admin-stat-card" key={stat.title}>
             <div className={`admin-stat-icon ${stat.color}`}>
-              {stat.icon}
+              <AppIcon name={STAT_ICONS[stat.title] || "chart"} size={19} />
             </div>
             <p>{stat.title}</p>
             <h2>{stat.value}</h2>
-            <span className="admin-growth">
-              ↗ {stat.change} <small>vs last month</small>
-            </span>
+            {stat.change && (
+              <span className="admin-growth">
+                ↗ {stat.change} <small>vs last month</small>
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -128,7 +187,7 @@ function AdminDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {bookings.slice(0, 4).map((booking) => (
+                {bookingList.slice(0, 4).map((booking) => (
                   <tr key={booking.id}>
                     <td className="admin-id">{booking.id}</td>
                     <td>{booking.customer}</td>
@@ -142,6 +201,13 @@ function AdminDashboard() {
                 ))}
               </tbody>
             </table>
+            {bookingLoading && <p className="admin-empty">Loading bookings...</p>}
+            {!bookingLoading && bookingError && (
+              <p className="admin-empty">{bookingError}</p>
+            )}
+            {!bookingLoading && !bookingError && bookingList.length === 0 && (
+              <p className="admin-empty">No bookings found in the database.</p>
+            )}
           </div>
         </section>
 
@@ -155,7 +221,11 @@ function AdminDashboard() {
           </div>
 
           <div className="admin-owner-list">
-            {pendingOwners.length === 0 ? (
+            {ownersLoading ? (
+              <p className="admin-empty">Loading owners...</p>
+            ) : ownersError ? (
+              <p className="admin-empty" role="alert">{ownersError}</p>
+            ) : pendingOwners.length === 0 ? (
               <p className="admin-empty">No pending owner requests.</p>
             ) : (
               pendingOwners.map((owner) => (
@@ -172,15 +242,17 @@ function AdminDashboard() {
                       className="admin-approve"
                       onClick={() => updateOwner(owner.id, "Approved")}
                       title="Approve owner"
+                      aria-label="Approve owner"
                     >
-                      ✓
+                      <AppIcon name="check-circle" size={16} />
                     </button>
                     <button
                       className="admin-reject"
                       onClick={() => updateOwner(owner.id, "Rejected")}
                       title="Reject owner"
+                      aria-label="Reject owner"
                     >
-                      ✕
+                      <AppIcon name="close" size={16} />
                     </button>
                   </div>
                 </div>
@@ -196,36 +268,6 @@ function AdminDashboard() {
         </section>
       </div>
 
-      <section className="admin-panel admin-revenue-panel">
-        <div className="admin-panel-heading">
-          <div>
-            <h3>Revenue Summary</h3>
-            <p>Monthly platform revenue (demo data)</p>
-          </div>
-          <strong className="admin-revenue-total">₹2,84,500</strong>
-        </div>
-
-        <div className="admin-bars">
-          {[
-            ["Jun", 35],
-            ["Jul", 48],
-            ["Aug", 42],
-            ["Sep", 65],
-            ["Oct", 76],
-            ["Nov", 90],
-          ].map(([month, height]) => (
-            <div className="admin-bar-item" key={month}>
-              <div className="admin-bar-track">
-                <div
-                  className="admin-bar-fill"
-                  style={{ height: `${height}%` }}
-                />
-              </div>
-              <span>{month}</span>
-            </div>
-          ))}
-        </div>
-      </section>
     </>
   );
 
@@ -265,8 +307,8 @@ function AdminDashboard() {
                 <td>
                   {owner.status === "Pending" ? (
                     <div className="admin-owner-actions">
-                      <button className="admin-approve" onClick={() => updateOwner(owner.id, "Approved")}>✓</button>
-                      <button className="admin-reject" onClick={() => updateOwner(owner.id, "Rejected")}>✕</button>
+                      <button className="admin-approve" onClick={() => updateOwner(owner.id, "Approved")} aria-label="Approve owner"><AppIcon name="check-circle" size={16} /></button>
+                      <button className="admin-reject" onClick={() => updateOwner(owner.id, "Rejected")} aria-label="Reject owner"><AppIcon name="close" size={16} /></button>
                     </div>
                   ) : (
                     <span className="admin-muted">Reviewed</span>
@@ -276,7 +318,13 @@ function AdminDashboard() {
             ))}
           </tbody>
         </table>
-        {filteredOwners.length === 0 && <p className="admin-empty">No owners found.</p>}
+        {ownersLoading ? (
+          <p className="admin-empty">Loading owners...</p>
+        ) : ownersError ? (
+          <p className="admin-empty" role="alert">{ownersError}</p>
+        ) : filteredOwners.length === 0 ? (
+          <p className="admin-empty">No owners found.</p>
+        ) : null}
       </div>
     </section>
   );
@@ -288,7 +336,7 @@ function AdminDashboard() {
           <h3>User Management</h3>
           <p>Registered ParkMate customers.</p>
         </div>
-        <span className="admin-count">{users.length} Demo Users</span>
+        <span className="admin-count">{userList.length} Users</span>
       </div>
       <div className="admin-table-wrap">
         <table>
@@ -311,7 +359,13 @@ function AdminDashboard() {
             ))}
           </tbody>
         </table>
-        {filteredUsers.length === 0 && <p className="admin-empty">No users found.</p>}
+        {usersLoading ? (
+          <p className="admin-empty">Loading users...</p>
+        ) : usersError ? (
+          <p className="admin-empty" role="alert">{usersError}</p>
+        ) : filteredUsers.length === 0 ? (
+          <p className="admin-empty">No users found.</p>
+        ) : null}
       </div>
     </section>
   );
@@ -323,7 +377,7 @@ function AdminDashboard() {
           <h3>Booking Management</h3>
           <p>Monitor all parking reservations.</p>
         </div>
-        <span className="admin-count">{bookings.length} Demo Bookings</span>
+        <span className="admin-count">{bookingList.length} Bookings</span>
       </div>
       <div className="admin-table-wrap">
         <table>
@@ -354,14 +408,22 @@ function AdminDashboard() {
             ))}
           </tbody>
         </table>
-        {filteredBookings.length === 0 && <p className="admin-empty">No bookings found.</p>}
+        {bookingLoading && <p className="admin-empty">Loading bookings...</p>}
+        {!bookingLoading && bookingError && (
+          <p className="admin-empty">{bookingError}</p>
+        )}
+        {!bookingLoading && !bookingError && filteredBookings.length === 0 && (
+          <p className="admin-empty">
+            {search ? "No matching bookings found." : "No bookings found in the database."}
+          </p>
+        )}
       </div>
     </section>
   );
 
   const renderSimpleSection = (title, description, message) => (
     <section className="admin-panel admin-coming-soon">
-      <div className="admin-coming-icon">▦</div>
+      <div className="admin-coming-icon"><AppIcon name="grid" size={24} /></div>
       <h3>{title}</h3>
       <p>{description}</p>
       <span>{message}</span>
@@ -416,7 +478,7 @@ function AdminDashboard() {
                 setSearch("");
               }}
             >
-              <span className="admin-nav-icon">{item.icon}</span>
+              <span className="admin-nav-icon"><AppIcon name={item.icon} size={18} /></span>
               {item.label}
               {item.id === "Owners" && pendingOwners.length > 0 && (
                 <span className="admin-nav-badge">{pendingOwners.length}</span>

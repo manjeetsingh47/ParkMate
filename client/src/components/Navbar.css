@@ -101,6 +101,21 @@
   transform: translateY(-2px);
 }
 
+.nav-right .nav-btn-secondary {
+  padding: 10px 15px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+
+.nav-right .nav-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.nav-right .nav-btn-primary {
+  box-shadow: 0 6px 16px rgba(11, 138, 74, 0.3);
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .nav-inner {

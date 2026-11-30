@@ -1,23 +1,28 @@
 
-  import { useState } from "react";
+  import { useEffect, useState } from "react";
   import {
     Navigate,
+    Link,
     Outlet,
     useNavigate,
     useOutletContext,
     useParams,
   } from "react-router-dom";
 
-  import { SPOTS } from "../data.js";
   import { freshBooking } from "../book/BookParts.jsx";
   import { DetailsView, SlotView, TicketView } from "../book/BookViews.jsx";
   import { processOnlinePayment } from "../services/paymentService.js";
+  import {
+    cancelBookingApi,
+    createBookingApi,
+    fetchSpotById,
+  } from "../../api.js";
+  import { getUserBookingStorageKey } from "../../services/userSession.js";
   import "../book/book.css";
-
-  const STORAGE_KEY = "parkmate_customer_bookings";
 
   function readSavedBookings() {
     try {
+      const STORAGE_KEY = getUserBookingStorageKey();
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
       return Array.isArray(saved) ? saved : [];
     } catch {
@@ -26,6 +31,7 @@
   }
 
   function saveBooking(booking) {
+    const STORAGE_KEY = getUserBookingStorageKey();
     const existing = readSavedBookings();
     localStorage.setItem(
       STORAGE_KEY,
@@ -42,11 +48,56 @@
 
   export default function BookLayout() {
     const { id } = useParams();
-    const spot = SPOTS.find((s) => String(s.id) === id);
+    const [spot, setSpot] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+      let active = true;
+      setLoading(true);
+      setError("");
+
+      fetchSpotById(id)
+        .then((fetched) => {
+          if (active) setSpot(fetched || null);
+        })
+        .catch((fetchError) => {
+          if (active) {
+            setSpot(null);
+            setError(fetchError.message || "Could not load this parking location.");
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [id]);
+
+    if (loading) {
+      return (
+        <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>
+          Loading parking spot details...
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="panel empty" role="alert">
+          <p>{error}</p>
+          <Link to="/customer/find" className="btn btn-green">
+            Back to parking
+          </Link>
+        </div>
+      );
+    }
 
     if (!spot) return <Navigate to="/customer/find" replace />;
 
-    return <BookState key={spot.id} spot={spot} />;
+    return <BookState key={spot.id || spot._id} spot={spot} />;
   }
 
   export function BookDetails() {
@@ -73,6 +124,10 @@
       if (processing) return;
 
       setPaymentError("");
+      if (!spot._id) {
+        setPaymentError("This parking location is not available for booking.");
+        return;
+      }
 
       const selectedSlots = st.slots || [];
       if (!selectedSlots.length) {
@@ -115,10 +170,29 @@
           paymentId: null,
           paymentProvider: null,
         };
+        let persistedBooking = null;
+        const paymentMode = import.meta.env.VITE_PAYMENT_MODE || "mock";
+
+        // Real Razorpay needs the booking to exist before create-order.
+        if (
+          spot._id &&
+          paymentMethod === "online" &&
+          paymentMode === "razorpay"
+        ) {
+          persistedBooking = await createBookingApi({
+            spotId: spot._id,
+            slots: selectedSlots,
+            plates: st.plates,
+            arrival: arrivalDate.toISOString(),
+            hours: Number(st.hours),
+            paymentMethod,
+            paymentStatus: "Payment Pending",
+          });
+        }
 
         if (paymentMethod === "online") {
           const result = await processOnlinePayment({
-            bookingId,
+            bookingId: persistedBooking?.id || bookingId,
             amount: totalAmount,
             customer: {
               name: "",
@@ -131,6 +205,9 @@
             setPaymentError(
               result.message || "Payment was not completed. Please try again."
             );
+            if (persistedBooking?.id) {
+              await cancelBookingApi(persistedBooking.id).catch(() => {});
+            }
             setProcessing(false);
             return;
           }
@@ -162,6 +239,8 @@
         const booking = {
           id: bookingId,
           spot: spot.name,
+          photoUrl: spot.photoUrl || "",
+          art: spot.art || "mall",
           address: spot.address || spot.area || "Address not available",
           location: spot.address || spot.area || "",
           vehicle: selectedSlots
@@ -183,10 +262,36 @@
           createdAt: new Date().toISOString(),
         };
 
-        saveBooking(booking);
+        if (!persistedBooking) {
+          persistedBooking = await createBookingApi({
+            spotId: spot._id,
+            slots: selectedSlots,
+            plates: st.plates,
+            arrival: arrivalDate.toISOString(),
+            hours: Number(st.hours),
+            paymentMethod,
+            paymentStatus: paymentDetails.paymentStatus,
+            paymentId: paymentDetails.paymentId,
+            paymentProvider: paymentDetails.paymentProvider,
+          });
+        }
+
+        if (persistedBooking) {
+          booking.id = persistedBooking.id;
+          booking._id = persistedBooking._id;
+          booking.backendSynced = true;
+          booking.code = persistedBooking.code || booking.code;
+          booking.status = persistedBooking.status || booking.status;
+          booking.paymentStatus =
+            persistedBooking.paymentStatus || booking.paymentStatus;
+          saveBooking(booking);
+        } else {
+          throw new Error("The booking could not be saved to the database.");
+        }
 
         set({
-          bookingId,
+          bookingId: booking.id,
+          code: booking.code,
           paymentStatus: paymentDetails.paymentStatus,
           paymentId: paymentDetails.paymentId,
           paymentProvider: paymentDetails.paymentProvider,

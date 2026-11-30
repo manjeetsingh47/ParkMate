@@ -1,11 +1,12 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Icon from "../Icon.jsx";
 import { PageHero } from "../Hero.jsx";
 import SpotsPanel from "../SpotsPanel.jsx";
-import { SPOTS, inr } from "../data.js";
+import { inr } from "../data.js";
 import { useDashboardLocation } from "../DashboardLayout.jsx";
+import { fetchSpots } from "../../api.js";
 
 function getDistance(lat1, lon1, lat2, lon2) {
   const toRad = (value) => (value * Math.PI) / 180;
@@ -37,6 +38,31 @@ export default function FindParking() {
   const [open24, setOpen24] = useState(false);
   const [maxPrice, setMaxPrice] = useState(60);
   const [maxDistance, setMaxDistance] = useState(5);
+  const [allSpots, setAllSpots] = useState([]);
+  const [spotsLoading, setSpotsLoading] = useState(true);
+  const [spotsError, setSpotsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    fetchSpots()
+      .then((data) => {
+        if (active) setAllSpots(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        if (active) {
+          setAllSpots([]);
+          setSpotsError(error.message || "Could not load parking locations.");
+        }
+      })
+      .finally(() => {
+        if (active) setSpotsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const hasLocation =
     selectedLocation &&
@@ -44,7 +70,7 @@ export default function FindParking() {
     Number.isFinite(Number(selectedLocation.lng));
 
   const spots = useMemo(() => {
-    return SPOTS.map((spot) => {
+    return allSpots.map((spot) => {
       const lat = Number(spot.lat ?? spot.latitude);
       const lng = Number(spot.lng ?? spot.longitude);
 
@@ -111,6 +137,7 @@ export default function FindParking() {
     maxDistance,
     hasLocation,
     selectedLocation,
+    allSpots,
   ]);
 
   const filters = (
@@ -280,7 +307,7 @@ export default function FindParking() {
         </section>
       )}
 
-      {hasLocation && spots.length === 0 && (
+      {hasLocation && !spotsLoading && !spotsError && allSpots.length > 0 && spots.length === 0 && (
         <div
           className="panel empty"
           style={{ marginBottom: "20px" }}
@@ -295,7 +322,7 @@ export default function FindParking() {
         </div>
       )}
 
-      {hasLocation && spots.length > 0 && (
+      {hasLocation && !spotsLoading && !spotsError && spots.length > 0 && (
         <p
           style={{
             color: "#0b8a4a",
@@ -309,6 +336,8 @@ export default function FindParking() {
 
       <SpotsPanel
         spots={spots}
+        loading={spotsLoading}
+        error={spotsError}
         showTags
         showCount
         extra={filters}

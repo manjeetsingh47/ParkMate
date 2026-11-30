@@ -1,12 +1,13 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../Icon.jsx";
 import { Hero } from "../Hero.jsx";
 import SpotsPanel from "../SpotsPanel.jsx";
 import { SpotArt } from "../Art.jsx";
-import { USER, BOOKINGS, SPOTS, inr } from "../data.js";
+import { inr } from "../data.js";
 import { useDashboardLocation } from "../DashboardLayout.jsx";
+import { fetchMyBookings, fetchSpots, fetchUserProfile } from "../../api.js";
 
 function getDistanceKm(lat1, lng1, lat2, lng2) {
   const toRad = (value) => (value * Math.PI) / 180;
@@ -33,17 +34,56 @@ export default function Home() {
   } = useDashboardLocation();
 
   const [maxDistance, setMaxDistance] = useState(5);
+  const [bookings, setBookings] = useState([]);
+  const [allSpots, setAllSpots] = useState([]);
+  const [spotsLoading, setSpotsLoading] = useState(true);
+  const [spotsError, setSpotsError] = useState("");
+  const [vehicleCount, setVehicleCount] = useState(0);
 
-  const active = BOOKINGS.find((b) => b.status === "active");
-  const upcoming = BOOKINGS.filter((b) => b.status === "upcoming");
-  const completed = BOOKINGS.filter((b) => b.status === "completed");
+  useEffect(() => {
+    fetchMyBookings()
+      .then((data) => setBookings(Array.isArray(data) ? data : []))
+      .catch(() => setBookings([]));
+  }, []);
 
-  const spent = BOOKINGS.filter(
+  useEffect(() => {
+    let active = true;
+
+    fetchSpots()
+      .then((data) => {
+        if (active) setAllSpots(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        if (active) {
+          setAllSpots([]);
+          setSpotsError(error.message || "Could not load parking locations.");
+        }
+      })
+      .finally(() => {
+        if (active) setSpotsLoading(false);
+      });
+
+    fetchUserProfile()
+      .then((user) => {
+        if (active) setVehicleCount(Array.isArray(user?.vehicles) ? user.vehicles.length : 0);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const active = bookings.find((b) => b.status === "active");
+  const upcoming = bookings.filter((b) => b.status === "upcoming");
+  const completed = bookings.filter((b) => b.status === "completed");
+
+  const spent = bookings.filter(
     (b) => b.status !== "cancelled"
   ).reduce((s, b) => s + b.amount, 0);
 
   const activeSpot =
-    active && SPOTS.find((s) => s.name === active.spot);
+    active && allSpots.find((spot) => spot.name === active.spot);
 
   const hasLocation =
     selectedLocation &&
@@ -51,9 +91,9 @@ export default function Home() {
     Number.isFinite(Number(selectedLocation.lng));
 
   const nearbySpots = useMemo(() => {
-    if (!hasLocation) return SPOTS;
+    if (!hasLocation) return allSpots;
 
-    return SPOTS.map((spot) => {
+    return allSpots.map((spot) => {
       const lat = Number(spot.lat ?? spot.latitude);
       const lng = Number(spot.lng ?? spot.longitude);
 
@@ -80,7 +120,7 @@ export default function Home() {
           spot.distanceKm <= maxDistance
       )
       .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [hasLocation, selectedLocation, maxDistance]);
+  }, [allSpots, hasLocation, selectedLocation, maxDistance]);
 
   const radiusControls = (
     <div
@@ -131,6 +171,8 @@ export default function Home() {
 
       <SpotsPanel
         spots={nearbySpots}
+        loading={spotsLoading}
+        error={spotsError}
         showTags
         showCount
         homeMode
@@ -138,7 +180,7 @@ export default function Home() {
           <>
             {radiusControls}
 
-            {hasLocation && (
+            {hasLocation && !spotsLoading && !spotsError && (
               <div
                 style={{
                   marginTop: "15px",
@@ -196,7 +238,7 @@ export default function Home() {
           </span>
           <div>
             <span>Vehicles</span>
-            <b>{USER.vehicles.length}</b>
+            <b>{vehicleCount}</b>
           </div>
         </div>
       </div>
@@ -211,7 +253,7 @@ export default function Home() {
                 <div className="active-img">
                   <SpotArt
                     kind={activeSpot.art}
-                    img={activeSpot.img}
+                    img={activeSpot.photoUrl || activeSpot.img}
                   />
                 </div>
               )}

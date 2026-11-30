@@ -2,8 +2,10 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
+import AppIcon from "./dashboard/Icon.jsx";
 import { ROLE_LIST } from "./roles.js";
 import { login } from "./api.js";
+import SocialAuthButtons from "./auth/SocialAuthButtons.jsx";
 
 export default function LoginPage({ role }) {
   const navigate = useNavigate();
@@ -103,7 +105,7 @@ export default function LoginPage({ role }) {
           <ul className="checks">
             {role.points.map((p) => (
               <li key={p}>
-                <span className="tick">✓</span> {p}
+                <span className="tick"><AppIcon name="check-circle" size={15} /></span> {p}
               </li>
             ))}
           </ul>
@@ -214,6 +216,21 @@ export default function LoginPage({ role }) {
             </button>
           </form>
 
+          {role.path === "customer" && (
+            <SocialAuthButtons
+              onAuthenticated={({ token, user }) => {
+                const store = remember ? localStorage : sessionStorage;
+                const otherStore = remember ? sessionStorage : localStorage;
+                store.setItem("pm_token", token);
+                store.setItem("pm_role", user?.role || "customer");
+                store.setItem("pm_user", user?.identifier || user?.email || "");
+                otherStore.removeItem("pm_token");
+                if (user?.name) localStorage.setItem("pm_name", user.name);
+                navigate(role.redirect || "/customer/dashboard", { replace: true });
+              }}
+            />
+          )}
+
           {role.showSignup && (
             <p className="signup">
               {role.signupText}{" "}
@@ -227,7 +244,7 @@ export default function LoginPage({ role }) {
           )}
 
           <p className="secure">
-            🔒 Your details are encrypted and secure.
+            <AppIcon name="lock" size={14} /> Your details are encrypted and secure.
           </p>
         </section>
       </main>

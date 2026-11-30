@@ -95,8 +95,10 @@
 
 .admin-nav-icon {
   width: 21px;
-  text-align: center;
-  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 21px;
 }
 
 .admin-nav-badge {
@@ -441,12 +443,14 @@
 
 .admin-status.confirmed,
 .admin-status.approved,
-.admin-status.completed {
+.admin-status.completed,
+.admin-status.active {
   background: #e2f7ee;
   color: #09875d;
 }
 
-.admin-status.pending {
+.admin-status.pending,
+.admin-status.upcoming {
   background: #fff3dc;
   color: #bd801d;
 }
@@ -506,6 +510,9 @@
 .admin-reject {
   width: 27px;
   height: 27px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
   border-radius: 7px;
   cursor: pointer;

@@ -1,59 +1,13 @@
 
 import { useEffect, useMemo, useState } from "react";
-
-const STORAGE_KEY = "parkmate_owner_staff";
-
-const initialStaff = [
-  {
-    id: "STF-001",
-    name: "Rahul Sharma",
-    email: "rahul@example.com",
-    phone: "9876543210",
-    location: "City Centre Parking",
-    gate: "Entry",
-    status: "Active",
-  },
-  {
-    id: "STF-002",
-    name: "Aman Verma",
-    email: "aman@example.com",
-    phone: "9876543211",
-    location: "Mall Road Parking",
-    gate: "Exit",
-    status: "Active",
-  },
-  {
-    id: "STF-003",
-    name: "Vikas Singh",
-    email: "vikas@example.com",
-    phone: "9876543212",
-    location: "Business Hub Parking",
-    gate: "Entry",
-    status: "Inactive",
-  },
-];
-
-function loadStaff() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (error) {
-    console.error("Could not load staff:", error);
-  }
-  return initialStaff;
-}
-
-function generateStaffId(staff) {
-  const numbers = staff.map((person) => {
-    const match = String(person.id || "").match(/(?:PM-)?STF-(\d+)/);
-    return match ? Number(match[1]) : 0;
-  });
-
-  return `PM-STF-${String(Math.max(0, ...numbers) + 1).padStart(3, "0")}`;
-}
+import AppIcon from "../dashboard/Icon.jsx";
+import {
+  fetchOwnerStaffList,
+  createOwnerStaffAccount,
+  toggleOwnerStaffStatus,
+  resetOwnerStaffPassword,
+  deleteOwnerStaffAccount,
+} from "../api.js";
 
 function generatePassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -66,32 +20,17 @@ function generatePassword() {
   return password;
 }
 
-function saveStaff(staff) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(staff));
-    return true;
-  } catch (error) {
-    console.error("Could not save staff:", error);
-    return false;
-  }
-}
-
 export default function StaffManagement({ locations = [] }) {
-  const [staff, setStaff] = useState(loadStaff);
+  const [staff, setStaff] = useState([]);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [createdStaff, setCreatedStaff] = useState(null);
   const [notice, setNotice] = useState("");
+  const [creating, setCreating] = useState(false);
 
-  const locationNames = locations.length
-    ? locations.map((location) => location.name)
-    : [
-        "City Centre Parking",
-        "Mall Road Parking",
-        "Business Hub Parking",
-      ];
+  const locationNames = locations.map((location) => location.name);
 
   const [newStaff, setNewStaff] = useState({
     name: "",
@@ -102,8 +41,14 @@ export default function StaffManagement({ locations = [] }) {
   });
 
   useEffect(() => {
-    saveStaff(staff);
-  }, [staff]);
+    fetchOwnerStaffList()
+      .then((data) => {
+        if (Array.isArray(data)) setStaff(data);
+      })
+      .catch((error) => {
+        setNotice(error.message || "Could not load staff accounts.");
+      });
+  }, []);
 
   const filteredStaff = useMemo(() => {
     const query = search.toLowerCase().trim();
@@ -130,8 +75,9 @@ export default function StaffManagement({ locations = [] }) {
     setCreatedStaff(null);
   }
 
-  function handleAddStaff(e) {
+  async function handleAddStaff(e) {
     e.preventDefault();
+    setNotice("");
 
     if (
       !newStaff.name.trim() ||
@@ -143,32 +89,29 @@ export default function StaffManagement({ locations = [] }) {
       return;
     }
 
-    const person = {
-      ...newStaff,
-      name: newStaff.name.trim(),
-      email: newStaff.email.trim(),
-      phone: newStaff.phone.trim(),
-      id: generateStaffId(staff),
-      password: generatePassword(),
-      status: "Active",
-    };
+    setCreating(true);
+    try {
+      const person = await createOwnerStaffAccount({
+        ...newStaff,
+        name: newStaff.name.trim(),
+        email: newStaff.email.trim(),
+        phone: newStaff.phone.trim(),
+      });
 
-    const updatedStaff = [...staff, person];
-
-    setStaff(updatedStaff);
-    saveStaff(updatedStaff);
-
-    // Keep the same Add Staff popup open and show credentials inside it.
-    setCreatedStaff(person);
-    setNotice("");
-
-    setNewStaff({
-      name: "",
-      email: "",
-      phone: "",
-      location: "",
-      gate: "Entry",
-    });
+      setStaff((previous) => [person, ...previous]);
+      setCreatedStaff(person);
+      setNewStaff({
+        name: "",
+        email: "",
+        phone: "",
+        location: "",
+        gate: "Entry",
+      });
+    } catch (error) {
+      setNotice(error.message || "Could not create the staff account.");
+    } finally {
+      setCreating(false);
+    }
   }
 
   function handleViewCredentials(person) {
@@ -364,9 +307,10 @@ export default function StaffManagement({ locations = [] }) {
 
               <button
                 type="button"
+                aria-label="Close staff login details"
                 onClick={() => setSelectedStaffId(null)}
               >
-                ✕
+                <AppIcon name="close" size={18} />
               </button>
             </div>
 
@@ -423,7 +367,7 @@ export default function StaffManagement({ locations = [] }) {
         <div className="owner-stat-card">
           <div className="owner-stat-top">
             <span>Total Staff</span>
-            <div>♙</div>
+            <div><AppIcon name="users" size={20} /></div>
           </div>
           <strong>{staff.length}</strong>
           <small>All registered staff</small>
@@ -432,7 +376,7 @@ export default function StaffManagement({ locations = [] }) {
         <div className="owner-stat-card">
           <div className="owner-stat-top">
             <span>Active Staff</span>
-            <div>✓</div>
+            <div><AppIcon name="check-circle" size={20} /></div>
           </div>
           <strong>{activeCount}</strong>
           <small>Currently active</small>
@@ -441,7 +385,7 @@ export default function StaffManagement({ locations = [] }) {
         <div className="owner-stat-card">
           <div className="owner-stat-top">
             <span>Inactive Staff</span>
-            <div>◷</div>
+            <div><AppIcon name="clock" size={20} /></div>
           </div>
           <strong>{inactiveCount}</strong>
           <small>Currently inactive</small>
@@ -582,9 +526,10 @@ export default function StaffManagement({ locations = [] }) {
 
                   <button
                     type="button"
+                    aria-label="Close staff account confirmation"
                     onClick={closeAddStaffPopup}
                   >
-                    ✕
+                    <AppIcon name="close" size={18} />
                   </button>
                 </div>
 
@@ -650,9 +595,10 @@ export default function StaffManagement({ locations = [] }) {
 
                   <button
                     type="button"
+                    aria-label="Close add staff form"
                     onClick={closeAddStaffPopup}
                   >
-                    ✕
+                    <AppIcon name="close" size={18} />
                   </button>
                 </div>
 
@@ -745,8 +691,9 @@ export default function StaffManagement({ locations = [] }) {
                   <button
                     type="submit"
                     className="owner-primary"
+                    disabled={creating}
                   >
-                    Create Staff Account
+                    {creating ? "Creating..." : "Create Staff Account"}
                   </button>
                 </div>
               </form>
@@ -776,14 +723,15 @@ export default function StaffManagement({ locations = [] }) {
 
               <button
                 type="button"
+                aria-label="Close delete confirmation"
                 onClick={() => setDeleteTarget(null)}
               >
-                ✕
+                <AppIcon name="close" size={18} />
               </button>
             </div>
 
             <p style={{ color: "#c0392b", fontSize: "13px" }}>
-              This staff member will be removed from this demo list.
+              This staff member will be removed from your staff list.
             </p>
 
             <div className="owner-modal-actions">

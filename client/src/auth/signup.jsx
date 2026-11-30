@@ -1,9 +1,13 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { signup as registerApi } from "../api.js";
+import AppIcon from "../dashboard/Icon.jsx";
+import SocialAuthButtons from "./SocialAuthButtons.jsx";
 import "./signup.css";
 
 const COPY = {
   user: {
-    badge: "🚗 Smarter Parking Solution",
+    badge: ["car", "Smarter Parking Solution"],
     headline: (
       <>
         Park without
@@ -13,16 +17,16 @@ const COPY = {
     ),
     lead: "ParkMate helps drivers find, book and pay for a safe spot, and helps owners earn from space they already have.",
     features: [
-      ["⚡", "Real-time availability"],
-      ["🛡", "Safe & Secure payments"],
-      ["📍", "Find nearby parking"],
+      ["bolt", "Real-time availability"],
+      ["shield", "Safe & Secure payments"],
+      ["pin", "Find nearby parking"],
     ],
     title: "Create Account",
     subtitle: "Join ParkMate and start booking your parking spots today!",
     button: "Create Account →",
   },
   owner: {
-    badge: "🅿 Earn from your space",
+    badge: ["parking", "Earn from your space"],
     headline: (
       <>
         Turn empty space
@@ -32,9 +36,9 @@ const COPY = {
     ),
     lead: "List your parking area on ParkMate, manage bookings in real time and get paid securely for every spot you rent out.",
     features: [
-      ["💰", "Earn on unused space"],
-      ["📊", "Manage bookings & slots"],
-      ["🛡", "Safe & secure payouts"],
+      ["wallet", "Earn on unused space"],
+      ["chart", "Manage bookings & slots"],
+      ["shield", "Safe & secure payouts"],
     ],
     title: "Create Owner Account",
     subtitle: "List your parking space and start earning with ParkMate!",
@@ -64,12 +68,14 @@ function Icon({ children }) {
 }
 
 export default function Signup({ initialRole = "user" }) {
+  const navigate = useNavigate();
   const [role, setRole] = useState(() =>
     window.location.hash === "#owner" ? "owner" : initialRole
   );
   const [form, setForm] = useState(EMPTY);
   const [show, setShow] = useState({ password: false, confirmPassword: false });
   const [msg, setMsg] = useState({ text: "", ok: false });
+  const [submitting, setSubmitting] = useState(false);
 
   const c = COPY[role];
 
@@ -85,6 +91,14 @@ export default function Signup({ initialRole = "user" }) {
   };
 
   const fail = (text) => setMsg({ text, ok: false });
+
+  const finishSocialSignup = ({ token, user }) => {
+    localStorage.setItem("pm_token", token);
+    localStorage.setItem("pm_role", user?.role || "customer");
+    localStorage.setItem("pm_user", user?.email || "");
+    if (user?.name) localStorage.setItem("pm_name", user.name);
+    navigate("/customer/dashboard", { replace: true });
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -108,10 +122,37 @@ export default function Signup({ initialRole = "user" }) {
       delete payload.totalSlots;
     }
 
-    // TODO: connect your backend (for example, a function from src/api.js)
-    // await registerUser(payload);
-    console.log("Registering:", payload);
-    setMsg({ text: "Account details look good. Connect your API in Signup.jsx.", ok: true });
+    try {
+      setSubmitting(true);
+      setMsg({ text: "Registering account...", ok: true });
+      const result = await registerApi(payload);
+
+      if (result.token) {
+        localStorage.setItem("pm_token", result.token);
+        localStorage.setItem("pm_role", result.user?.role || role);
+        localStorage.setItem("pm_user", result.user?.email || payload.email);
+        if (result.user?.name) {
+          localStorage.setItem("pm_name", result.user.name);
+        }
+      }
+
+      setMsg({
+        text: result.message || "Account created successfully! Redirecting...",
+        ok: true,
+      });
+
+      setTimeout(() => {
+        if (role === "owner") {
+          navigate("/login/host", { replace: true });
+        } else {
+          navigate("/customer/dashboard", { replace: true });
+        }
+      }, 1500);
+    } catch (err) {
+      fail(err.message || "Registration failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -126,13 +167,16 @@ export default function Signup({ initialRole = "user" }) {
 
       <main className="sp-split">
         <section className="sp-hero" aria-live="polite">
-          <div className="sp-badge">{c.badge}</div>
+          <div className="sp-badge">
+            <AppIcon name={c.badge[0]} size={16} />
+            <span>{c.badge[1]}</span>
+          </div>
           <h1>{c.headline}</h1>
           <p>{c.lead}</p>
           <ul className="sp-features">
             {c.features.map(([icon, label]) => (
               <li key={label}>
-                <span className="sp-ico">{icon}</span>
+                <span className="sp-ico"><AppIcon name={icon} size={20} /></span>
                 {label}
               </li>
             ))}
@@ -142,10 +186,10 @@ export default function Signup({ initialRole = "user" }) {
         <section className="sp-panel">
           <div className="sp-tabs" role="tablist">
             <button type="button" role="tab" className="sp-tab" aria-selected={role === "user"} onClick={() => switchRole("user")}>
-              👤 User
+              <AppIcon name="user" size={18} /> User
             </button>
             <button type="button" role="tab" className="sp-tab" aria-selected={role === "owner"} onClick={() => switchRole("owner")}>
-              🚘 Parking Owner
+              <AppIcon name="car" size={18} /> Parking Owner
             </button>
           </div>
 
@@ -207,7 +251,7 @@ export default function Signup({ initialRole = "user" }) {
                   style={{ opacity: show[name] ? 0.5 : 1 }}
                   onClick={() => setShow((s) => ({ ...s, [name]: !s[name] }))}
                 >
-                  👁
+                  <AppIcon name={show[name] ? "eye-off" : "eye"} size={18} />
                 </button>
               </label>
             ))}
@@ -222,13 +266,7 @@ export default function Signup({ initialRole = "user" }) {
             <button type="submit" className="sp-primary">{c.button}</button>
 
             {role === "user" && (
-              <>
-                <div className="sp-divider">or</div>
-                <div className="sp-social">
-                  <button type="button" className="sp-social-btn"><b style={{ color: "#4285F4" }}>G</b> Continue with Google</button>
-                  <button type="button" className="sp-social-btn">Continue with Apple</button>
-                </div>
-              </>
+              <SocialAuthButtons onAuthenticated={finishSocialSignup} />
             )}
 
             <p className="sp-login">Already have an account? <a href="/login">Login</a></p>
