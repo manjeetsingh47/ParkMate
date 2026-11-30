@@ -1,44 +1,117 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHero } from "../Hero.jsx";
-import { USER } from "../data.js";
+import {
+  fetchUserProfile,
+  updateUserProfile,
+  changeUserPassword,
+  addUserVehicle,
+  removeUserVehicle,
+} from "../../api.js";
 
 export default function Profile() {
-  const [name, setName] = useState(USER.name);
-  const [phone, setPhone] = useState(USER.phone);
-  const [email, setEmail] = useState(USER.email);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [saved, setSaved] = useState(false);
-
-  const [vehicles, setVehicles] = useState(USER.vehicles);
+  const [vehicles, setVehicles] = useState([]);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
   const [vnum, setVnum] = useState("");
   const [vtype, setVtype] = useState("Car");
 
   const [pw, setPw] = useState({ cur: "", next: "" });
   const [pwMsg, setPwMsg] = useState("");
 
-  function save(e) {
+  useEffect(() => {
+    fetchUserProfile()
+      .then((user) => {
+        if (user) {
+          setName(user.name || "");
+          setPhone(user.phone || "");
+          setEmail(user.email || "");
+          if (Array.isArray(user.vehicles)) {
+            setVehicles(user.vehicles.map((v) => ({ id: v._id || v.id, number: v.number, type: v.type })));
+          }
+        }
+      })
+      .catch((error) => {
+        setProfileError(error.message || "Could not load your profile.");
+      })
+      .finally(() => setProfileLoading(false));
+  }, []);
+
+  async function save(e) {
     e.preventDefault();
+    try {
+      await updateUserProfile({ name, phone, email });
+    } catch (err) {
+      setProfileError(err.message || "Could not update your profile.");
+      return;
+    }
+    setProfileError("");
+    try {
+      localStorage.setItem("pm_name", name.trim());
+    } catch {
+      // Ignore storage errors
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   }
-  function addVehicle(e) {
+
+  async function addVehicle(e) {
     e.preventDefault();
     if (!vnum.trim()) return;
-    setVehicles((v) => [...v, { id: Date.now(), number: vnum.trim().toUpperCase(), type: vtype }]);
-    setVnum("");
+    const plate = vnum.trim().toUpperCase();
+
+    try {
+      const updated = await addUserVehicle({ number: plate, type: vtype });
+      if (Array.isArray(updated)) {
+        setVehicles(updated.map((v) => ({ id: v._id || v.id, number: v.number, type: v.type })));
+        setVnum("");
+        setProfileError("");
+        return;
+      }
+    } catch (err) {
+      setProfileError(err.message || "Could not add vehicle.");
+      return;
+    }
+
+    setProfileError("Could not add vehicle.");
   }
-  function changePw(e) {
+
+  async function removeVehicle(id) {
+    try {
+      const updated = await removeUserVehicle(id);
+      if (Array.isArray(updated)) {
+        setVehicles(updated.map((v) => ({ id: v._id || v.id, number: v.number, type: v.type })));
+        setProfileError("");
+      }
+    } catch (err) {
+      setProfileError(err.message || "Could not remove vehicle.");
+    }
+  }
+
+  async function changePw(e) {
     e.preventDefault();
     if (pw.next.length < 6) {
       setPwMsg("New password must be at least 6 characters.");
       return;
     }
-    setPwMsg("Password updated.");
-    setPw({ cur: "", next: "" });
+
+    try {
+      await changeUserPassword({ cur: pw.cur, next: pw.next });
+      setPwMsg("Password updated successfully.");
+      setPw({ cur: "", next: "" });
+    } catch (err) {
+      setPwMsg(err.message || "Failed to update password.");
+    }
   }
 
   return (
     <>
       <PageHero lead="Account" accent="Settings" sub="Your details, vehicles and password." />
+      {profileLoading && <p role="status">Loading your profile...</p>}
+      {profileError && <p role="alert" className="muted-s">{profileError}</p>}
 
       <section className="panel me">
         <span className="avatar big-av">{name.trim()[0] || "?"}</span>

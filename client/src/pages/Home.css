@@ -312,11 +312,16 @@
   font-weight: 600;
 }
 
+.home .hero-trust span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ==========================================
    HERO IMAGE - 3D TILT AND ZOOM
 ========================================== */
 
-.home .hero-image,
 .home .hero-img-box {
   position: relative;
   width: 100%;
@@ -341,27 +346,87 @@
   transform-style: preserve-3d;
 }
 
-.home .hero-zoom {
-  overflow: hidden;
-  border-radius: inherit;
-}
-
-.home .hero-image > img,
-.home .hero-img-box .hero-img {
+.home .home-car-scene {
+  --car-width: 330px;
+  position: relative;
   width: 100%;
   height: 430px;
-  object-fit: cover;
+  overflow: hidden;
   border-radius: 24px;
-  animation: kenburns 18s ease-in-out infinite alternate;
-  transition: transform 0.7s ease;
+  isolation: isolate;
+  background: #07111f;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
-.home .hero-frame .hero-img {
-  border: none;
+.home .home-garage-art {
+  display: block;
+  width: 100%;
+  height: 430px;
+  pointer-events: none;
 }
 
-.home .hero-img-box:hover .hero-img {
-  transform: scale(1.08);
+.home .hero-moving-car {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  bottom: 34px;
+  width: var(--car-width);
+  aspect-ratio: 1700 / 530;
+  overflow: visible;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.38));
+  animation: home-car-crossing 8s linear infinite;
+}
+
+.home .hero-car-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.home .hero-moving-wheel {
+  position: absolute;
+  width: 9.176%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  overflow: hidden;
+  animation: home-wheel-turn 0.65s linear infinite;
+}
+
+.home .hero-moving-wheel--rear {
+  left: 24.882%;
+  top: 78.302%;
+}
+
+.home .hero-moving-wheel--front {
+  left: 74.588%;
+  top: 78.302%;
+}
+
+@keyframes home-wheel-turn {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes home-car-crossing {
+  0%, 4% {
+    left: calc(0px - var(--car-width));
+    opacity: 0;
+  }
+  8% {
+    left: calc(0px - var(--car-width));
+    opacity: 1;
+  }
+  92% {
+    left: 100%;
+    opacity: 1;
+  }
+  96%, 100% {
+    left: 100%;
+    opacity: 0;
+  }
 }
 
 @keyframes heroReveal {
@@ -372,15 +437,6 @@
   to {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-
-@keyframes kenburns {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.08);
   }
 }
 
@@ -418,6 +474,10 @@
   height: 390px;
   object-fit: cover;
   transition: transform 0.8s ease;
+}
+
+.home .about-image img {
+  object-position: center 82%;
 }
 
 .home .about-image:hover img,
@@ -977,7 +1037,6 @@
     gap: 35px;
   }
 
-  .home .hero-image,
   .home .hero-img-box {
     max-width: 650px;
   }
@@ -1014,9 +1073,17 @@
     letter-spacing: -1.5px;
   }
 
-  .home .hero-image > img,
-  .home .hero-img-box .hero-img {
+  .home .home-car-scene,
+  .home .home-garage-art {
     height: 280px;
+  }
+
+  .home .home-car-scene {
+    --car-width: 250px;
+  }
+
+  .home .hero-moving-car {
+    bottom: 22px;
   }
 
   .home .hero-search {
@@ -1074,6 +1141,12 @@
   .home *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .home .hero-moving-car {
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 1;
   }
 
   .home .word {

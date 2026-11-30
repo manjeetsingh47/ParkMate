@@ -1,6 +1,7 @@
 
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
+import AppIcon from "../dashboard/Icon.jsx";
 import useReveal from "../hooks/useReveal";
 import "./Home.css";
 
@@ -40,38 +41,127 @@ function onLeave(e) {
   e.currentTarget.style.setProperty("--my", 0);
 }
 
+function HomeCarAnimation() {
+  return (
+    <div className="home-car-scene" role="img" aria-label="A car driving through a modern parking garage">
+      <svg className="home-garage-art" viewBox="0 0 640 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="home-garage-wall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0d1b2a" />
+            <stop offset="1" stopColor="#243447" />
+          </linearGradient>
+          <linearGradient id="home-garage-floor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#283548" />
+            <stop offset="1" stopColor="#0a1220" />
+          </linearGradient>
+          <radialGradient id="home-garage-light">
+            <stop offset="0" stopColor="#cde9ff" stopOpacity=".35" />
+            <stop offset="1" stopColor="#cde9ff" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="640" height="430" fill="url(#home-garage-wall)" />
+        <rect width="640" height="205" fill="#07111f" />
+        <path d="M0 164h640M0 190h640" stroke="#314459" strokeWidth="8" />
+        {[70, 220, 370, 520].map((x) => (
+          <g key={x}>
+            <ellipse cx={x} cy="191" rx="86" ry="70" fill="url(#home-garage-light)" />
+            <rect x={x - 34} y="108" width="68" height="8" rx="4" fill="#e1f3ff" opacity=".9" />
+            <rect x={x - 30} y="121" width="60" height="3" rx="1.5" fill="#a2c9e8" opacity=".55" />
+          </g>
+        ))}
+        <path d="M0 230h640" stroke="#607185" strokeWidth="3" opacity=".65" />
+        <path d="M0 230 130 430M640 230 510 430" stroke="#52647a" strokeWidth="3" opacity=".5" />
+        <path d="M0 278h640v152H0z" fill="url(#home-garage-floor)" />
+        <path d="M0 352h640M0 401h640" stroke="#9daec0" strokeWidth="2" strokeDasharray="34 28" opacity=".45" />
+        <path d="M0 286 210 352M640 286 430 352" stroke="#e9c85d" strokeWidth="3" opacity=".45" />
+        <rect x="28" y="221" width="42" height="122" fill="#79879a" opacity=".42" />
+        <rect x="570" y="221" width="42" height="122" fill="#79879a" opacity=".42" />
+        <text x="537" y="260" fill="#e7eef8" fontSize="22" fontWeight="700" fontFamily="Arial, sans-serif">P2</text>
+      </svg>
+      <div className="hero-moving-car" aria-hidden="true">
+        <svg className="hero-car-image" viewBox="100 60 1700 530">
+          <defs>
+            <clipPath id="home-car-silhouette" clipPathUnits="userSpaceOnUse">
+              <path d="M164 523h250c2 22 46 45 109 45s107-23 109-45h626c2 22 47 45 110 45s107-23 109-45h218c40 0 63-16 67-46v-30c-2-40-16-70-45-88c-109-33-238-74-365-99c-128-110-268-186-436-186s-296 65-414 183l-319 87c-36 10-54 31-59 67-3 24-3 50 0 70 3 26 16 39 40 42z" />
+            </clipPath>
+            <mask id="home-car-rim-openings" maskUnits="userSpaceOnUse" x="100" y="60" width="1700" height="530">
+              <rect x="100" y="60" width="1700" height="530" fill="white" />
+              {[523, 1368].map((x) => (
+                <circle key={x} cx={x} cy="475" r="78" fill="black" />
+              ))}
+            </mask>
+          </defs>
+          <image
+            href="/images/car-realistic.png"
+            x="0"
+            y="0"
+            width="2000"
+            height="627"
+            preserveAspectRatio="none"
+            clipPath="url(#home-car-silhouette)"
+            mask="url(#home-car-rim-openings)"
+          />
+        </svg>
+        {[523, 1368].map((x) => (
+          <svg
+            key={x}
+            className={`hero-moving-wheel ${x === 523 ? "hero-moving-wheel--rear" : "hero-moving-wheel--front"}`}
+            viewBox={`${x - 78} 397 156 156`}
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id={`home-car-rim-${x}`} clipPathUnits="userSpaceOnUse">
+                <circle cx={x} cy="475" r="78" />
+              </clipPath>
+            </defs>
+            <image
+              href="/images/car-realistic.png"
+              x="0"
+              y="0"
+              width="2000"
+              height="627"
+              preserveAspectRatio="none"
+              clipPath={`url(#home-car-rim-${x})`}
+            />
+          </svg>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ==========================================
    PARKING MATE CONTENT
 ========================================== */
 
 const features = [
   [
-    "◷",
+    "clock",
     "Real-time availability",
     "See available spaces near your destination and avoid driving to a full parking lot."
   ],
   [
-    "▣",
+    "calcheck",
     "Book in advance",
     "Reserve your parking space for an hour, a day or a month."
   ],
   [
-    "≡",
+    "tag",
     "Clear, upfront pricing",
     "See the full price before booking. No hidden fees or surprises."
   ],
   [
-    "▤",
+    "credit-card",
     "Easy payments",
     "Enjoy a convenient payment experience and digital booking details."
   ],
   [
-    "◇",
+    "shield",
     "Safe and verified spaces",
     "Find parking options with useful information about access and security."
   ],
   [
-    "➤",
+    "route",
     "Easy navigation",
     "Get directions to your selected parking location."
   ]
@@ -169,9 +259,9 @@ export default function Home() {
             </div>
 
             <div className="hero-trust">
-              <span>✓ Verified spaces</span>
-              <span>✓ Secure payments</span>
-              <span>✓ Easy booking</span>
+              <span><AppIcon name="check-circle" size={14} /> Verified spaces</span>
+              <span><AppIcon name="check-circle" size={14} /> Secure payments</span>
+              <span><AppIcon name="check-circle" size={14} /> Easy booking</span>
             </div>
 
           </div>
@@ -186,13 +276,7 @@ export default function Home() {
 
             <div className="hero-frame">
 
-              <div className="hero-zoom">
-                <img
-                  src="/images/hero-car-bay.jpg"
-                  alt="Car parked in a modern parking garage"
-                  className="hero-img"
-                />
-              </div>
+              <HomeCarAnimation />
 
             </div>
 
@@ -261,7 +345,7 @@ export default function Home() {
                 style={{ "--i": index }}
               >
                 <div className="feature-icon">
-                  {icon}
+                  <AppIcon name={icon} size={22} />
                 </div>
 
                 <h3>{title}</h3>

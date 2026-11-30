@@ -1,0 +1,113 @@
+.oauth-auth {
+  display: grid;
+  gap: 12px;
+}
+
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #647184;
+  font-size: 13px;
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e3e8ef;
+}
+
+.oauth-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.oauth-button {
+  min-width: 0;
+  min-height: 50px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #dfe4ea;
+  border-radius: 13px;
+  background: #f3f5f7;
+  color: #13202b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.oauth-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #fff;
+  border-color: #b7c3ce;
+}
+
+.oauth-button:focus-visible {
+  outline: 3px solid #16a34a;
+  outline-offset: 2px;
+}
+
+.oauth-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.oauth-google-mark {
+  color: #4285f4;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.oauth-apple-mark {
+  position: relative;
+  display: inline-block;
+  width: 15px;
+  height: 14px;
+  border-radius: 48% 48% 43% 43%;
+  background: currentColor;
+  font-size: 0;
+}
+
+.oauth-apple-mark::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 8px;
+  width: 6px;
+  height: 4px;
+  border-radius: 6px 0 6px 0;
+  background: currentColor;
+  transform: rotate(-35deg);
+}
+
+.oauth-error,
+.oauth-note {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.oauth-note {
+  color: #647184;
+}
+
+@media (max-width: 520px) {
+  .oauth-buttons {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oauth-button {
+    transition: none;
+  }
+}

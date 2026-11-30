@@ -1,209 +1,29 @@
 import LocationGateManagement from "./LocationGateManagement";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./OwnerDashboard.css";
+import AppIcon from "../dashboard/Icon.jsx";
 import StaffManagement from "./StaffManagement";
+import {
+  fetchOwnerLocations,
+  createOwnerLocation,
+  fetchOwnerSlots,
+  updateOwnerSlot as apiUpdateSlot,
+  fetchOwnerBookings,
+  updateOwnerBookingStatus as apiUpdateBooking,
+  fetchUserProfile,
+} from "../api.js";
 
 const menu = [
-  { id: "overview", icon: "▦", label: "Overview" },
-  { id: "locations", icon: "⌖", label: "My Locations" },
-  { id: "gates", icon: "⇄", label: "Location & Gates" },
-  { id: "slots", icon: "▤", label: "Manage Slots" },
-  { id: "bookings", icon: "▣", label: "Bookings" },
-  { id: "earnings", icon: "₹", label: "Earnings & Payments" },
-  { id: "analytics", icon: "▥", label: "Analytics" },
-  { id: "staff", icon: "♙", label: "Staff Management" },
-  { id: "reviews", icon: "☆", label: "Reviews" },
+  { id: "overview", icon: "grid", label: "Overview" },
+  { id: "locations", icon: "pin", label: "My Locations" },
+  { id: "gates", icon: "route", label: "Location & Gates" },
+  { id: "slots", icon: "parking", label: "Manage Slots" },
+  { id: "bookings", icon: "calendar", label: "Bookings" },
+  { id: "earnings", icon: "wallet", label: "Earnings & Payments" },
+  { id: "analytics", icon: "chart", label: "Analytics" },
+  { id: "staff", icon: "users", label: "Staff Management" },
+  { id: "reviews", icon: "star", label: "Reviews" },
 ];
-
-const initialLocations = [
-  {
-    id: 1,
-    name: "City Centre Parking",
-    address: "Sector 18, Noida",
-    slots: 40,
-    occupied: 28,
-    rate: 40,
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Mall Road Parking",
-    address: "Mall Road, Mathura",
-    slots: 25,
-    occupied: 16,
-    rate: 30,
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Business Hub Parking",
-    address: "Sector 62, Noida",
-    slots: 30,
-    occupied: 12,
-    rate: 50,
-    status: "Active",
-  },
-];
-
-const initialBookings = [
-  {
-    id: "PM1024",
-    customer: "Rahul Sharma",
-    vehicle: "UP16 AB 1234",
-    location: "City Centre Parking",
-    slot: "A-12",
-    date: "05 Nov 2026",
-    time: "10:00 AM",
-    amount: 120,
-    status: "Active",
-  },
-  {
-    id: "PM1023",
-    customer: "Aman Verma",
-    vehicle: "UP85 CD 5678",
-    location: "Mall Road Parking",
-    slot: "B-05",
-    date: "05 Nov 2026",
-    time: "09:30 AM",
-    amount: 90,
-    status: "Completed",
-  },
-  {
-    id: "PM1022",
-    customer: "Priya Singh",
-    vehicle: "DL8C EF 9012",
-    location: "Business Hub Parking",
-    slot: "C-08",
-    date: "05 Nov 2026",
-    time: "08:00 AM",
-    amount: 150,
-    status: "Active",
-  },
-  {
-    id: "PM1021",
-    customer: "Karan Gupta",
-    vehicle: "UP16 GH 3456",
-    location: "City Centre Parking",
-    slot: "A-15",
-    date: "04 Nov 2026",
-    time: "04:00 PM",
-    amount: 80,
-    status: "Completed",
-  },
-];
-
-const initialSlots = [
-  {
-    id: "A-01",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Available",
-  },
-  {
-    id: "A-02",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Booked",
-  },
-  {
-    id: "A-03",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Occupied",
-  },
-  {
-    id: "A-04",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Available",
-  },
-  {
-    id: "A-05",
-    location: "City Centre Parking",
-    type: "Bike",
-    status: "Maintenance",
-  },
-  {
-    id: "A-06",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Available",
-  },
-  {
-    id: "A-07",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Booked",
-  },
-  {
-    id: "A-08",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Available",
-  },
-  {
-    id: "A-09",
-    location: "City Centre Parking",
-    type: "Car",
-    status: "Occupied",
-  },
-  {
-    id: "A-10",
-    location: "City Centre Parking",
-    type: "Bike",
-    status: "Available",
-  },
-  {
-    id: "B-01",
-    location: "Mall Road Parking",
-    type: "Car",
-    status: "Available",
-  },
-  { id: "B-02", location: "Mall Road Parking", type: "Car", status: "Booked" },
-];
-
-const vehicleMonitoring = {
-  entriesToday: 72,
-  exitsToday: 16,
-  recentActivity: [
-    {
-      id: 1,
-      vehicle: "UP16 AB 4521",
-      location: "City Centre Parking",
-      staff: "Rahul Sharma",
-      duty: "Entry",
-      time: "11:20 AM",
-    },
-    {
-      id: 2,
-      vehicle: "UP85 CD 5678",
-      location: "Mall Road Parking",
-      staff: "Aman Verma",
-      duty: "Exit",
-      time: "11:10 AM",
-    },
-    {
-      id: 3,
-      vehicle: "DL8C EF 9012",
-      location: "Business Hub Parking",
-      staff: "Vikas Singh",
-      duty: "Entry",
-      time: "10:45 AM",
-    },
-    {
-      id: 4,
-      vehicle: "UP16 GH 3456",
-      location: "City Centre Parking",
-      staff: "Rahul Sharma",
-      duty: "Entry",
-      time: "10:30 AM",
-    },
-  ],
-};
-
-function Icon({ children }) {
-  return <span className="owner-icon">{children}</span>;
-}
 
 function Status({ value }) {
   return <span className={`owner-status ${value.toLowerCase()}`}>{value}</span>;
@@ -211,18 +31,87 @@ function Status({ value }) {
 
 function OwnerDashboard() {
   const [active, setActive] = useState("overview");
-  const [locations, setLocations] = useState(initialLocations);
-  const [bookings, setBookings] = useState(initialBookings);
-  const [slots, setSlots] = useState(initialSlots);
+  const [locations, setLocations] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [slots, setSlots] = useState([]);
+  const [ownerName, setOwnerName] = useState("Owner");
+  const [dataLoading, setDataLoading] = useState(true);
+  const [dataError, setDataError] = useState("");
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [locationPhoto, setLocationPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const [savingLocation, setSavingLocation] = useState(false);
   const [newLocation, setNewLocation] = useState({
     name: "",
     address: "",
+    city: "",
+    lat: "",
+    lng: "",
     slots: "",
     rate: "",
   });
+
+  useEffect(() => {
+    if (!locationPhoto) {
+      setPhotoPreview("");
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(locationPhoto);
+    setPhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [locationPhoto]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      fetchOwnerLocations(),
+      fetchOwnerBookings(),
+      fetchOwnerSlots(),
+    ])
+      .then(([locationsResult, bookingsResult, slotsResult]) => {
+        if (!active) return;
+        const failures = [];
+
+        if (locationsResult.status === "fulfilled") {
+          setLocations(Array.isArray(locationsResult.value) ? locationsResult.value : []);
+        } else {
+          failures.push(locationsResult.reason.message || "Could not load locations.");
+        }
+
+        if (bookingsResult.status === "fulfilled") {
+          setBookings(Array.isArray(bookingsResult.value) ? bookingsResult.value : []);
+        } else {
+          failures.push(bookingsResult.reason.message || "Could not load bookings.");
+        }
+
+        if (slotsResult.status === "fulfilled") {
+          setSlots(Array.isArray(slotsResult.value) ? slotsResult.value : []);
+        } else {
+          failures.push(slotsResult.reason.message || "Could not load slots.");
+        }
+
+        setDataError(failures.join(" "));
+      })
+      .finally(() => {
+        if (active) setDataLoading(false);
+      });
+
+    fetchUserProfile()
+      .then((user) => {
+        if (active && user?.name) setOwnerName(user.name);
+      })
+      .catch((error) => {
+        console.warn("Could not load owner profile:", error.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const totalSlots = locations.reduce((sum, item) => sum + item.slots, 0);
   const occupied = locations.reduce((sum, item) => sum + item.occupied, 0);
@@ -239,42 +128,68 @@ function OwnerDashboard() {
       .includes(search.toLowerCase()),
   );
 
-  function addLocation(e) {
+  async function addLocation(e) {
     e.preventDefault();
+    const lat = Number(newLocation.lat);
+    const lng = Number(newLocation.lng);
+    const totalSlots = Number(newLocation.slots);
+    const hourlyRate = Number(newLocation.rate);
 
     if (
       !newLocation.name.trim() ||
       !newLocation.address.trim() ||
-      Number(newLocation.slots) <= 0 ||
-      Number(newLocation.rate) <= 0
+      !newLocation.city.trim() ||
+      !Number.isFinite(lat) ||
+      lat < -90 ||
+      lat > 90 ||
+      !Number.isFinite(lng) ||
+      lng < -180 ||
+      lng > 180 ||
+      !Number.isInteger(totalSlots) ||
+      totalSlots < 1 ||
+      !Number.isFinite(hourlyRate) ||
+      hourlyRate <= 0
     ) {
+      setDataError("Enter valid location details, coordinates, slot count, and hourly price.");
       return;
     }
 
-    setLocations((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        name: newLocation.name,
-        address: newLocation.address,
-        slots: Number(newLocation.slots),
-        occupied: 0,
-        rate: Number(newLocation.rate),
-        status: "Active",
-      },
-    ]);
+    setSavingLocation(true);
+    try {
+      const created = await createOwnerLocation(newLocation, locationPhoto);
+      if (created) {
+        setLocations((prev) => [...prev, created]);
+        setDataError("");
+        setNewLocation({ name: "", address: "", city: "", lat: "", lng: "", slots: "", rate: "" });
+        setLocationPhoto(null);
+        setPhotoError("");
+        setShowAdd(false);
+        return;
+      }
+    } catch (err) {
+      setPhotoError(err.message || "Could not add this parking location.");
+      return;
+    } finally {
+      setSavingLocation(false);
+    }
+    setDataError("The parking location was not saved.");
+  }
 
-    setNewLocation({ name: "", address: "", slots: "", rate: "" });
+  function closeAddLocation() {
     setShowAdd(false);
+    setLocationPhoto(null);
+    setPhotoError("");
   }
 
   function updateSlot(id, status) {
+    apiUpdateSlot(id, status).catch(() => {});
     setSlots((prev) =>
       prev.map((slot) => (slot.id === id ? { ...slot, status } : slot)),
     );
   }
 
   function updateBooking(id, status) {
+    apiUpdateBooking(id, status).catch(() => {});
     setBookings((prev) =>
       prev.map((booking) =>
         booking.id === id ? { ...booking, status } : booking,
@@ -288,7 +203,7 @@ function OwnerDashboard() {
         <div className="owner-welcome">
           <div>
             <p className="owner-eyebrow">OWNER WORKSPACE</p>
-            <h1>Good morning, Manjeet 👋</h1>
+            <h1>Welcome, {ownerName}</h1>
             <p>Here's what's happening with your parking business today.</p>
           </div>
           <button className="owner-primary" onClick={() => setShowAdd(true)}>
@@ -298,45 +213,31 @@ function OwnerDashboard() {
 
         <div className="owner-stats">
           <Stat
-            icon="⌖"
+            icon="pin"
             title="Total Locations"
             value={locations.length}
             note="Parking locations"
           />
           <Stat
-            icon="▤"
+            icon="parking"
             title="Total Parking Slots"
             value={totalSlots}
             note="Across all locations"
           />
           <Stat
-            icon="▣"
+            icon="calendar"
             title="Active Bookings"
             value={activeBookings}
             note="Currently active"
           />
           <Stat
-            icon="₹"
+            icon="wallet"
             title="Total Revenue"
             value={`₹${totalRevenue.toLocaleString("en-IN")}`}
-            note="Sample booking data"
-          />
-        </div>
-        <div className="owner-stats">
-          <Stat
-            icon="↘"
-            title="Vehicles Entered Today"
-            value={vehicleMonitoring.entriesToday}
-            note="Recorded by entry staff"
+            note="From your bookings"
           />
           <Stat
-            icon="↗"
-            title="Vehicles Exited Today"
-            value={vehicleMonitoring.exitsToday}
-            note="Recorded by exit staff"
-          />
-          <Stat
-            icon="🚗"
+            icon="car"
             title="Currently Parked"
             value={occupied}
             note="Across all locations"
@@ -406,21 +307,21 @@ function OwnerDashboard() {
                 </div>
               </button>
               <button onClick={() => setActive("slots")}>
-                <span>▤</span>
+                <AppIcon name="parking" size={18} />
                 <div>
                   <b>Manage Slots</b>
                   <small>Update parking availability</small>
                 </div>
               </button>
               <button onClick={() => setActive("bookings")}>
-                <span>▣</span>
+                <AppIcon name="calendar" size={18} />
                 <div>
                   <b>View Bookings</b>
                   <small>Check customer reservations</small>
                 </div>
               </button>
               <button onClick={() => setActive("analytics")}>
-                <span>▥</span>
+                <AppIcon name="chart" size={18} />
                 <div>
                   <b>View Analytics</b>
                   <small>Track your performance</small>
@@ -444,46 +345,6 @@ function OwnerDashboard() {
             </button>
           </div>
           <LocationTable locations={locations.slice(0, 4)} />
-        </section>
-
-        <section className="owner-panel owner-table-panel">
-          <div className="owner-panel-heading">
-            <div>
-              <h3>Recent Vehicle Activity</h3>
-              <p>Latest entry and exit records from your parking staff</p>
-            </div>
-          </div>
-
-          <div className="owner-table-scroll">
-            <table className="owner-table">
-              <thead>
-                <tr>
-                  <th>VEHICLE</th>
-                  <th>LOCATION</th>
-                  <th>STAFF</th>
-                  <th>DUTY</th>
-                  <th>TIME</th>
-                </tr>
-              </thead>
-              <tbody>
-                {vehicleMonitoring.recentActivity.map((item) => (
-                  <tr key={item.id}>
-                    <td><strong>{item.vehicle}</strong></td>
-                    <td>{item.location}</td>
-                    <td>{item.staff}</td>
-                    <td>
-                      <span
-                        className={`owner-status ${item.duty === "Entry" ? "active" : "completed"}`}
-                      >
-                        {item.duty}
-                      </span>
-                    </td>
-                    <td>{item.time}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </section>
 
         <section className="owner-panel owner-table-panel">
@@ -521,14 +382,25 @@ function OwnerDashboard() {
           }
         />
         <div className="owner-location-cards">
+          {!dataLoading && locations.length === 0 && (
+            <p className="owner-empty">No parking locations have been added yet.</p>
+          )}
           {locations.map((location) => (
             <div className="owner-location-card" key={location.id}>
+              {location.photoUrl && (
+                <img
+                  className="owner-location-photo"
+                  src={location.photoUrl}
+                  alt={`${location.name} parking location`}
+                  loading="lazy"
+                />
+              )}
               <div className="owner-location-top">
-                <div className="owner-location-symbol">⌖</div>
+                <div className="owner-location-symbol"><AppIcon name="pin" size={20} /></div>
                 <Status value={location.status} />
               </div>
               <h3>{location.name}</h3>
-              <p>⌖ {location.address}</p>
+              <p><AppIcon name="pin" size={14} /> {location.address}</p>
               <div className="owner-location-numbers">
                 <div>
                   <strong>{location.slots}</strong>
@@ -613,6 +485,9 @@ function OwnerDashboard() {
               </div>
             ))}
           </div>
+          {!dataLoading && slots.length === 0 && (
+            <p className="owner-empty">No parking slots are available yet.</p>
+          )}
         </div>
       </>
     );
@@ -629,7 +504,7 @@ function OwnerDashboard() {
           <div className="owner-panel-heading">
             <div>
               <h3>All Reservations</h3>
-              <p>{bookings.length} sample booking records</p>
+              <p>{bookings.length} booking records</p>
             </div>
             <input
               className="owner-search"
@@ -653,28 +528,28 @@ function OwnerDashboard() {
         />
         <div className="owner-stats">
           <Stat
-            icon="₹"
+            icon="wallet"
             title="Total Revenue"
             value={`₹${totalRevenue}`}
-            note="Sample data"
+            note="From your bookings"
           />
           <Stat
-            icon="↗"
+            icon="chart"
             title="Completed Payments"
             value={bookings.filter((b) => b.status === "Completed").length}
-            note="Sample completed bookings"
+            note="Completed bookings"
           />
           <Stat
-            icon="◷"
+            icon="clock"
             title="Pending Payments"
             value={bookings.filter((b) => b.status === "Active").length}
-            note="Active booking records"
+            note="Active bookings"
           />
           <Stat
-            icon="▣"
+            icon="calendar"
             title="Transactions"
             value={bookings.length}
-            note="Sample records"
+            note="Booking records"
           />
         </div>
         <section className="owner-panel owner-table-panel">
@@ -691,16 +566,6 @@ function OwnerDashboard() {
   }
 
   function renderAnalytics() {
-    const daily = [
-      { day: "Mon", value: 35 },
-      { day: "Tue", value: 60 },
-      { day: "Wed", value: 45 },
-      { day: "Thu", value: 80 },
-      { day: "Fri", value: 55 },
-      { day: "Sat", value: 95 },
-      { day: "Sun", value: 70 },
-    ];
-
     return (
       <>
         <PageHeading
@@ -709,25 +574,25 @@ function OwnerDashboard() {
         />
         <div className="owner-stats">
           <Stat
-            icon="₹"
+            icon="wallet"
             title="Revenue"
             value={`₹${totalRevenue}`}
-            note="Sample records"
+            note="From your bookings"
           />
           <Stat
-            icon="▣"
+            icon="calendar"
             title="Bookings"
             value={bookings.length}
-            note="Total sample bookings"
+            note="Booking records"
           />
           <Stat
-            icon="⌖"
+            icon="pin"
             title="Locations"
             value={locations.length}
             note="Listed properties"
           />
           <Stat
-            icon="▤"
+            icon="parking"
             title="Occupancy"
             value={`${totalSlots ? Math.round((occupied / totalSlots) * 100) : 0}%`}
             note="Current occupancy"
@@ -736,21 +601,13 @@ function OwnerDashboard() {
         <section className="owner-panel">
           <div className="owner-panel-heading">
             <div>
-              <h3>Weekly Occupancy Trend</h3>
-              <p>Illustrative weekly activity</p>
+              <h3>Occupancy Overview</h3>
+              <p>Current capacity based on your registered locations.</p>
             </div>
           </div>
-          <div className="owner-chart">
-            {daily.map((item) => (
-              <div className="owner-chart-column" key={item.day}>
-                <strong>{item.value}%</strong>
-                <div className="owner-chart-track">
-                  <span style={{ height: `${item.value}%` }} />
-                </div>
-                <small>{item.day}</small>
-              </div>
-            ))}
-          </div>
+          {locations.length === 0
+            ? <p className="owner-empty">Occupancy data will appear after you add a location.</p>
+            : <p>{occupied} of {totalSlots} parking slots are occupied.</p>}
         </section>
       </>
     );
@@ -764,40 +621,11 @@ function OwnerDashboard() {
           subtitle="See what customers think about your parking spaces."
         />
         <div className="owner-panel owner-review-summary">
-          <div className="owner-review-score">
-            4.8 <span>★★★★★</span>
-            <small>Sample rating</small>
-          </div>
           <div>
             <h3>Customer Feedback</h3>
-            <p>
-              Review information will appear here when connected to your
-              backend.
-            </p>
+            <p>Reviews will appear here when customers leave feedback for your locations.</p>
           </div>
         </div>
-        {[
-          [
-            "Rahul Sharma",
-            "City Centre Parking",
-            "Very convenient location and easy booking experience.",
-          ],
-          [
-            "Priya Singh",
-            "Business Hub Parking",
-            "Good parking space and reasonable pricing.",
-          ],
-          ["Aman Verma", "Mall Road Parking", "Smooth entry and exit process."],
-        ].map((review, index) => (
-          <div className="owner-panel owner-review" key={index}>
-            <div>
-              <strong>{review[0]}</strong>
-              <span>★★★★★</span>
-            </div>
-            <small>{review[1]}</small>
-            <p>{review[2]}</p>
-          </div>
-        ))}
       </>
     );
   }
@@ -835,7 +663,7 @@ function OwnerDashboard() {
                 setSearch("");
               }}
             >
-              <Icon>{item.icon}</Icon>
+              <span className="owner-icon"><AppIcon name={item.icon} size={19} /></span>
               {item.label}
               {item.id === "bookings" && <small>{activeBookings}</small>}
             </button>
@@ -860,7 +688,7 @@ function OwnerDashboard() {
               window.location.href = "/login/host";
             }}
           >
-            ↪ Log out
+            <AppIcon name="logout" size={17} /> Log out
           </button>
         </div>
       </aside>
@@ -874,14 +702,15 @@ function OwnerDashboard() {
           <div className="owner-top-actions">
             <button
               className="owner-notification"
+              aria-label="Notifications"
               onClick={() => setShowNotifications(!showNotifications)}
             >
-              ♧<i />
+              <AppIcon name="bell" size={19} /><i />
             </button>
             <div className="owner-profile">
-              <div className="owner-avatar">M</div>
+              <div className="owner-avatar">{ownerName.trim().charAt(0).toUpperCase() || "O"}</div>
               <div>
-                <strong>Manjeet Singh</strong>
+                <strong>{ownerName}</strong>
                 <small>Parking Owner</small>
               </div>
             </div>
@@ -895,14 +724,19 @@ function OwnerDashboard() {
           </div>
         </header>
 
-        <div className="owner-page-content">{pageContent[active]()}</div>
+        <div className="owner-page-content">
+          {dataError && <p className="owner-empty" role="alert">{dataError}</p>}
+          {dataLoading
+            ? <p className="owner-empty" role="status">Loading your workspace data...</p>
+            : pageContent[active]()}
+        </div>
         <footer className="owner-footer">
           © 2026 ParkMate. All rights reserved.
         </footer>
       </main>
 
       {showAdd && (
-        <div className="owner-modal-backdrop" onClick={() => setShowAdd(false)}>
+        <div className="owner-modal-backdrop" onClick={closeAddLocation}>
           <form
             className="owner-modal"
             onSubmit={addLocation}
@@ -913,14 +747,18 @@ function OwnerDashboard() {
                 <h2>Add Parking Location</h2>
                 <p>Enter the details of your new property.</p>
               </div>
-              <button type="button" onClick={() => setShowAdd(false)}>
-                ✕
+              <button
+                type="button"
+                aria-label="Close add location form"
+                onClick={closeAddLocation}
+              >
+                <AppIcon name="close" size={18} />
               </button>
             </div>
             <label>Location Name</label>
             <input
               required
-              placeholder="e.g. City Centre Parking"
+              placeholder="Enter a parking location name"
               value={newLocation.name}
               onChange={(e) =>
                 setNewLocation({ ...newLocation, name: e.target.value })
@@ -933,6 +771,74 @@ function OwnerDashboard() {
               value={newLocation.address}
               onChange={(e) =>
                 setNewLocation({ ...newLocation, address: e.target.value })
+              }
+            />
+            <label>City</label>
+            <input
+              required
+              placeholder="City where the parking is located"
+              value={newLocation.city}
+              onChange={(e) =>
+                setNewLocation({ ...newLocation, city: e.target.value })
+              }
+            />
+            <label htmlFor="owner-location-photo">Parking Photo (optional)</label>
+            <input
+              id="owner-location-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) {
+                  setLocationPhoto(null);
+                  setPhotoError("");
+                  return;
+                }
+                if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                  setLocationPhoto(null);
+                  setPhotoError("Choose a JPG, PNG, or WebP image.");
+                  e.target.value = "";
+                  return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                  setLocationPhoto(null);
+                  setPhotoError("The photo must be 5 MB or smaller.");
+                  e.target.value = "";
+                  return;
+                }
+                setLocationPhoto(file);
+                setPhotoError("");
+              }}
+            />
+            <small className="owner-photo-help">JPG, PNG, or WebP · up to 5 MB</small>
+            {photoError && <p className="owner-photo-error" role="alert">{photoError}</p>}
+            {photoPreview && (
+              <img className="owner-photo-preview" src={photoPreview} alt="Parking photo preview" />
+            )}
+            <label>Latitude</label>
+            <input
+              required
+              type="number"
+              min="-90"
+              max="90"
+              step="any"
+              placeholder="Enter the location latitude"
+              value={newLocation.lat}
+              onChange={(e) =>
+                setNewLocation({ ...newLocation, lat: e.target.value })
+              }
+            />
+            <label>Longitude</label>
+            <input
+              required
+              type="number"
+              min="-180"
+              max="180"
+              step="any"
+              placeholder="Enter the location longitude"
+              value={newLocation.lng}
+              onChange={(e) =>
+                setNewLocation({ ...newLocation, lng: e.target.value })
               }
             />
             <label>Total Parking Slots</label>
@@ -961,12 +867,12 @@ function OwnerDashboard() {
               <button
                 type="button"
                 className="owner-outline-btn"
-                onClick={() => setShowAdd(false)}
+                onClick={closeAddLocation}
               >
                 Cancel
               </button>
-              <button type="submit" className="owner-primary">
-                Save Location
+              <button type="submit" className="owner-primary" disabled={savingLocation}>
+                {savingLocation ? "Saving..." : "Save Location"}
               </button>
             </div>
           </form>
@@ -981,7 +887,7 @@ function Stat({ icon, title, value, note }) {
     <div className="owner-stat-card">
       <div className="owner-stat-top">
         <span>{title}</span>
-        <div>{icon}</div>
+        <div><AppIcon name={icon} size={20} /></div>
       </div>
       <strong>{value}</strong>
       <small>{note}</small>

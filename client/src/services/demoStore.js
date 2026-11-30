@@ -1,51 +1,25 @@
 export const STAFF_STORAGE_KEY = "parkmate_staff_accounts";
 export const CUSTOMER_BOOKINGS_KEY = "parkmate_customer_bookings";
 
-const seedStaff = [
-  {
-    id: "PM-STF-001",
-    name: "Rahul Sharma",
-    email: "rahul@example.com",
-    phone: "9876543210",
-    location: "City Centre Parking",
-    gate: "Entry",
-    status: "Active",
-    password: "Park@123",
-  },
-  {
-    id: "PM-STF-002",
-    name: "Aman Verma",
-    email: "aman@example.com",
-    phone: "9876543211",
-    location: "Mall Road Parking",
-    gate: "Exit",
-    status: "Active",
-    password: "Park@123",
-  },
-  {
-    id: "PM-STF-003",
-    name: "Vikas Singh",
-    email: "vikas@example.com",
-    phone: "9876543212",
-    location: "Business Hub Parking",
-    gate: "Entry",
-    status: "Inactive",
-    password: "Park@123",
-  },
-];
-
 export function readStaffAccounts() {
   try {
     const saved = localStorage.getItem(STAFF_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        const accounts = parsed.filter(
+          (person) => !String(person.email || "").toLowerCase().endsWith("@example.com")
+        );
+        if (accounts.length !== parsed.length) {
+          localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(accounts));
+        }
+        return accounts;
+      }
     }
-    localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(seedStaff));
   } catch {
-    // Storage can be unavailable in private browsing.
+    return [];
   }
-  return seedStaff;
+  return [];
 }
 
 export function saveStaffAccounts(staff) {
@@ -81,7 +55,7 @@ export function saveCustomerBookings(bookings) {
   try {
     localStorage.setItem(CUSTOMER_BOOKINGS_KEY, JSON.stringify(bookings));
   } catch {
-    // Demo-only fallback. Backend persistence is required for shared devices.
+    // Local storage may be unavailable.
   }
 }
 

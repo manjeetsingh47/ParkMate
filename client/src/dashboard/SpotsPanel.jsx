@@ -3,22 +3,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import { SpotArt } from "./Art.jsx";
-import { SPOTS, inr } from "./data.js";
+import { inr } from "./data.js";
 import { useDashboardLocation } from "./DashboardLayout.jsx";
 
 export function SpotCard({ spot, showTags = false }) {
   const navigate = useNavigate();
   const low = spot.free <= 3;
 
-  const distance =
-    spot.distanceKm !== null && spot.distanceKm !== undefined
-      ? Number(spot.distanceKm).toFixed(1)
-      : Number(spot.km).toFixed(1);
+  const distanceValue = Number(spot.distanceKm ?? spot.km);
+  const hasDistance = Number.isFinite(distanceValue);
 
   return (
     <article className="scard">
       <div className="scard-img">
-        <SpotArt kind={spot.art} img={spot.img} alt={spot.name} />
+        <SpotArt kind={spot.art} img={spot.photoUrl || spot.img} alt={spot.name} />
         <span className="rate-badge">
           <Icon name="star" size={15} filled stroke={0} /> {spot.rating}
         </span>
@@ -29,8 +27,12 @@ export function SpotCard({ spot, showTags = false }) {
         <p className="scard-meta">
           <Icon name="pin" size={15} filled stroke={0} />
           {spot.area}
-          <i>•</i>
-          {distance} km away
+          {hasDistance && (
+            <>
+              <i>•</i>
+              {distanceValue.toFixed(1)} km away
+            </>
+          )}
         </p>
 
         {showTags && (
@@ -54,7 +56,7 @@ export function SpotCard({ spot, showTags = false }) {
 
           <button
             className="btn btn-green"
-            onClick={() => navigate("/customer/book/" + spot.id)}
+            onClick={() => navigate("/customer/book/" + (spot._id || spot.id))}
           >
             <Icon name="calcheck" size={17} /> Book
           </button>
@@ -134,7 +136,9 @@ function getPlaceDetails(feature) {
 
 
 export default function SpotsPanel({
-  spots = SPOTS,
+  spots = [],
+  loading = false,
+  error = "",
   showTags = false,
   showCount = false,
   extra = null,
@@ -671,15 +675,27 @@ export default function SpotsPanel({
 
       {!homeMode && extra}
 
-      {showCount && (
+      {showCount && !loading && !error && (
         <p className="count">
           {list.length} {list.length === 1 ? "spot" : "spots"} found
         </p>
       )}
 
-      {list.length === 0 ? (
+      {loading ? (
+        <div className="empty" role="status">
+          <p>Loading available parking locations...</p>
+        </div>
+      ) : error ? (
+        <div className="empty" role="alert">
+          <p>{error}</p>
+        </div>
+      ) : list.length === 0 ? (
         <div className="empty">
-          <p>No spots match. Try another location or loosen the filters.</p>
+          <p>
+            {spots.length === 0
+              ? "No parking locations are available yet."
+              : "No spots match. Try another location or loosen the filters."}
+          </p>
         </div>
       ) : (
         <div className="spots">

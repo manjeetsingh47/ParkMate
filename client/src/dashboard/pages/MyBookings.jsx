@@ -1,11 +1,12 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import Icon from "../Icon.jsx";
 import { PageHero } from "../Hero.jsx";
 import { SpotArt } from "../Art.jsx";
-import { BOOKINGS, SPOTS, inr } from "../data.js";
-
-const STORAGE_KEY = "parkmate_customer_bookings";
+import { inr } from "../data.js";
+import { fetchMyBookings, cancelBookingApi, extendBookingApi } from "../../api.js";
+import { getUserBookingStorageKey } from "../../services/userSession.js";
 
 const TABS = [
   { key: "active", label: "Active" },
@@ -22,35 +23,98 @@ const EXTENSION_OPTIONS = [
 
 function loadBookings() {
   try {
+    const STORAGE_KEY = getUserBookingStorageKey();
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    const savedBookings = Array.isArray(saved) ? saved : [];
-    const savedIds = new Set(savedBookings.map((booking) => booking.id));
-
-    return [
-      ...savedBookings,
-      ...BOOKINGS.filter((booking) => !savedIds.has(booking.id)),
-    ];
+    return Array.isArray(saved) ? saved : [];
   } catch {
-    return BOOKINGS;
+    return [];
   }
+}
+
+function resolveBookingStatus(booking, now = new Date()) {
+  if (booking.status === "cancelled" || booking.status === "completed") {
+    return booking.status;
+  }
+
+  const arrival = new Date(booking.arrivalAt || booking.arrival);
+  const departure = new Date(booking.departureAt || booking.departure);
+
+  if (!Number.isNaN(departure.getTime()) && now >= departure) {
+    return "completed";
+  }
+  if (!Number.isNaN(arrival.getTime()) && now >= arrival) {
+    return "active";
+  }
+  return "upcoming";
+}
+
+function synchronizeBookingStatuses(items) {
+  return items.map((booking) => ({
+    ...booking,
+    status: resolveBookingStatus(booking),
+  }));
 }
 
 export default function MyBookings() {
   const [tab, setTab] = useState("active");
-  const [bookings, setBookings] = useState(loadBookings);
+  const [bookings, setBookings] = useState(() =>
+    synchronizeBookingStatuses(loadBookings())
+  );
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+  const [bookingsError, setBookingsError] = useState("");
   const [confirmId, setConfirmId] = useState(null);
   const [extendBooking, setExtendBooking] = useState(null);
   const [extensionDuration, setExtensionDuration] = useState("30");
 
+  useEffect(() => {
+    function refreshBookings() {
+      fetchMyBookings()
+        .then((data) => {
+        const apiBookings = Array.isArray(data) ? data : [];
+        const localBookings = loadBookings();
+        const ids = new Set(apiBookings.map((booking) => String(booking.id)));
+        setBookings(
+          synchronizeBookingStatuses([
+            ...apiBookings,
+            ...localBookings.filter(
+              (booking) => !ids.has(String(booking.id))
+            ),
+          ])
+        );
+        setBookingsError("");
+      })
+      .catch((error) => {
+        setBookingsError(
+          error.message || "Could not refresh bookings from the server."
+        );
+      })
+      .finally(() => setBookingsLoading(false));
+    }
+
+    refreshBookings();
+    const intervalId = window.setInterval(refreshBookings, 30 * 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   const list = bookings.filter((b) => b.status === tab);
 
-  function cancel(id) {
+  async function cancel(id) {
+    const selected = bookings.find((booking) => booking.id === id);
+    if (selected?.backendSynced || selected?._id) {
+      try {
+        await cancelBookingApi(selected._id || id);
+      } catch (err) {
+        console.warn("Backend cancel notice:", err.message);
+      }
+    }
+
     setBookings((all) => {
       const updated = all.map((b) =>
         b.id === id ? { ...b, status: "cancelled" } : b
       );
 
       try {
+        const STORAGE_KEY = getUserBookingStorageKey();
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
         const updatedSaved = Array.isArray(saved)
           ? saved.map((b) =>
@@ -86,8 +150,14 @@ export default function MyBookings() {
     setExtensionDuration("30");
   }
 
-  function submitExtension() {
+  async function submitExtension() {
     if (!extendBooking) return;
+
+    try {
+      await extendBookingApi(extendBooking.id, Number(extensionDuration));
+    } catch (err) {
+      console.warn("Backend extension notice:", err.message);
+    }
 
     alert(
       `Extension request submitted for ${extendBooking.spot}.\nRequested extension: ${extensionDuration} minutes.\nFinal availability and charges will be confirmed by the parking owner.`
@@ -262,6 +332,12 @@ export default function MyBookings() {
         sub="Your active, upcoming and past parking."
       />
 
+      {bookingsError && (
+        <p className="booking-feedback" role="status">
+          Showing saved bookings. Live refresh failed: {bookingsError}
+        </p>
+      )}
+
       <div className="tabs-row" role="tablist">
         {TABS.map((t) => (
           <button
@@ -279,7 +355,11 @@ export default function MyBookings() {
         ))}
       </div>
 
-      {list.length === 0 ? (
+      {bookingsLoading && bookings.length === 0 ? (
+        <div className="panel empty" role="status">
+          <p>Loading your bookings…</p>
+        </div>
+      ) : list.length === 0 ? (
         <div className="panel empty">
           <p>No {tab} bookings.</p>
           {tab !== "cancelled" && (
@@ -291,8 +371,6 @@ export default function MyBookings() {
       ) : (
         <div className="bcard-list">
           {list.map((b) => {
-            const spot = SPOTS.find((s) => s.name === b.spot);
-
             const paymentMethod =
               b.paymentMethod === "pay_at_parking"
                 ? "Pay at Parking"
@@ -309,7 +387,7 @@ export default function MyBookings() {
             return (
               <article className="bcard" key={b.id}>
                 <div className="bcard-img">
-                  <SpotArt kind={spot?.art} img={spot?.img} />
+                  <SpotArt kind={b.art} img={b.photoUrl} alt={b.spot} />
                 </div>
 
                 <div className="bcard-main">
@@ -459,7 +537,7 @@ export default function MyBookings() {
                 onClick={() => setExtendBooking(null)}
                 aria-label="Close"
               >
-                ✕
+                <Icon name="close" size={17} />
               </button>
             </div>
 

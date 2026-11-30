@@ -1,5 +1,4 @@
-/* Drawn pictures for parking spots and the hero banner (no image files needed).
-   To use real photos later, add an `img` url to a spot in data.js - SpotArt will show it instead. */
+/* Drawn pictures for parking locations and the hero banner. SpotArt uses an API image when available. */
 
 function Win({ x, y, cols, rows, w = 10, h = 12, gx = 6, gy = 7, fill = "#a9cdf0", op = 0.9 }) {
   const out = [];
@@ -215,15 +214,20 @@ export function HeroArt() {
       <rect x="1118" y="150" width="82" height="62" fill="url(#ha-haz)" />
       <text x="1138" y="96" fontSize="34" fontWeight="800" fill="#1b2a47" fontFamily="Arial,sans-serif">P1</text>
       {/* foreground car */}
-      <g transform="translate(850 112)">
-        <ellipse cx="150" cy="126" rx="160" ry="12" fill="#000" opacity=".5" />
-        <path d="M10 110c-2-26 6-40 28-46l50-16c22-14 50-22 84-22 36 0 58 8 78 26l34 12c20 6 28 18 28 40v12c0 8-6 12-14 12H24c-8 0-14-4-14-18z" fill="#0d1424" stroke="#3c4d6e" strokeWidth="2" />
-        <path d="M96 52l30-14c24-8 52-8 76 2l30 22z" fill="#1c2c4b" opacity=".9" />
-        <path d="M20 86h40l8 6H22z" fill="#d6e4ff" opacity=".9" />
-        <circle cx="86" cy="118" r="22" fill="#05070d" stroke="#51638a" strokeWidth="3" />
-        <circle cx="86" cy="118" r="10" fill="#8394b8" />
-        <circle cx="244" cy="118" r="22" fill="#05070d" stroke="#51638a" strokeWidth="3" />
-        <circle cx="244" cy="118" r="10" fill="#8394b8" />
+      <g className="dhero-car">
+        <g transform="translate(850 112)">
+          <ellipse cx="150" cy="126" rx="160" ry="12" fill="#000" opacity=".5" />
+          <path d="M10 110c-2-26 6-40 28-46l50-16c22-14 50-22 84-22 36 0 58 8 78 26l34 12c20 6 28 18 28 40v12c0 8-6 12-14 12H24c-8 0-14-4-14-18z" fill="#0d1424" stroke="#3c4d6e" strokeWidth="2" />
+          <path d="M96 52l30-14c24-8 52-8 76 2l30 22z" fill="#1c2c4b" opacity=".9" />
+          <path d="M20 86h40l8 6H22z" fill="#d6e4ff" opacity=".9" />
+          {[86, 244].map((x) => (
+            <g key={x} className="dhero-wheel">
+              <circle cx={x} cy="118" r="22" fill="#05070d" stroke="#51638a" strokeWidth="3" />
+              <path d={`M${x} 101v8m0 18v8m-17-17h8m18 0h8`} stroke="#aab8d2" strokeWidth="2" />
+              <circle cx={x} cy="118" r="10" fill="#8394b8" />
+            </g>
+          ))}
+        </g>
       </g>
     </svg>
   );
